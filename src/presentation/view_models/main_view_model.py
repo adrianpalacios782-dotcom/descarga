@@ -13,7 +13,7 @@ from src.application.use_cases import (
     CancelDownloadUseCase,
     RetryDownloadUseCase,
 )
-from src.domain.entities.download_task import DownloadRequest, DownloadTask
+from src.domain.entities.download_task import DownloadTask
 from src.domain.entities.media_metadata import MediaMetadata
 from src.domain.entities.subtitle import SubtitleConfig
 from src.domain.value_objects.audio_preset import AudioPreset
@@ -245,11 +245,16 @@ class MainViewModel(QObject):
                 )
                 return
 
-            def on_install_done(wheel_path: Any) -> None:
-                mgr.activate()
-                self.engine_update_completed.emit(
-                    f"¡Motor yt-dlp actualizado con éxito a la versión {info.latest_version}!"
-                )
+            def on_install_done(_wheel_path: Any) -> None:
+                status = mgr.activate()
+                if status.version == info.latest_version:
+                    msg = f"¡Motor yt-dlp actualizado con éxito a la versión {info.latest_version}!"
+                else:
+                    msg = (
+                        f"¡Motor yt-dlp {info.latest_version} descargado! "
+                        "Reinicia la aplicación para activar la nueva versión."
+                    )
+                self.engine_update_completed.emit(msg)
 
             def on_install_error(err: BaseException) -> None:
                 self.engine_update_failed.emit(f"Error al instalar la actualización del motor: {err}")
@@ -270,39 +275,6 @@ class MainViewModel(QObject):
         mgr.check_for_updates_async(
             on_finished=on_check_done,
             on_error=on_check_error,
-        )
-
-    def build_download_request(
-        self,
-        media: MediaMetadata,
-        format_id: str,
-        destination_path: str,
-        subtitle_config: Optional[SubtitleConfig] = None,
-        time_range: Optional[TimeRange] = None,
-        audio_preset: Optional[AudioPreset] = None,
-        embed_thumbnail: bool = False,
-    ) -> DownloadRequest:
-        """Construye un DownloadRequest desacoplado con soporte para TimeRange y presets."""
-        return DownloadRequest(
-            media=media,
-            format_id=format_id,
-            destination_path=destination_path,
-            subtitle_config=subtitle_config,
-            time_range=time_range,
-            audio_preset=audio_preset,
-            embed_thumbnail=embed_thumbnail,
-        )
-
-    def create_and_start_download_from_request(self, request: DownloadRequest) -> DownloadTask:
-        """Inicia una descarga a partir de un objeto DownloadRequest."""
-        return self.create_and_start_download(
-            media=request.media,
-            format_id=request.format_id,
-            destination_path=request.destination_path,
-            subtitle_config=request.subtitle_config,
-            time_range=request.time_range,
-            audio_preset=request.audio_preset,
-            embed_thumbnail=request.embed_thumbnail,
         )
 
     def create_and_start_download(
@@ -422,13 +394,16 @@ class MainViewModel(QObject):
                         continue
 
                     safe_title = sanitize_filename(metadata.title)
-                    ext = chosen_fmt.extension or "mp4"
+                    is_audio_pref = "audio" in pref_lower
+                    audio_preset = AudioPreset.MP3_320K if is_audio_pref else None
+                    ext = "mp3" if is_audio_pref else (chosen_fmt.extension or "mp4")
                     dest_file = os.path.join(destination_dir, f"{safe_title}.{ext}")
 
                     self.create_and_start_download(
                         media=metadata,
                         format_id=chosen_fmt.format_id,
                         destination_path=dest_file,
+                        audio_preset=audio_preset,
                     )
                     success_count += 1
                     self.batch_item_processed.emit(idx, total, metadata.title)

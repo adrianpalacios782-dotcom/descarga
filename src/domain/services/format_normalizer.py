@@ -87,10 +87,7 @@ class FormatNormalizer:
         # 5. FPS == 0 sin resolución ni video real
         fps = f.get("fps")
         height = f.get("height")
-        if fps == 0 and (height is None or height == 0) and vcodec in ("none", "storyboard", "images"):
-            return True
-
-        return False
+        return fps == 0 and (height is None or height == 0) and vcodec in ("none", "storyboard", "images")
 
     # Etiquetas frecuentes de extractores que no reportan altura numérica
     # (format_id / format_note / resolution). Convención Facebook: hd=720p, sd=360p.

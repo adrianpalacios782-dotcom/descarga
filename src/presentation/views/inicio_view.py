@@ -552,7 +552,7 @@ class InicioView(QWidget):
             line = raw_line.strip()
             if not line:
                 continue
-            if line.startswith(("Traceback", 'File "')) or '"line ' in line or line.startswith("^"):
+            if line.startswith(("Traceback", 'File "', "^")) or '"line ' in line:
                 continue
             for marker in ("Traceback", 'File "'):
                 idx = line.find(marker)
@@ -925,14 +925,6 @@ class InicioView(QWidget):
         if hasattr(self, "download_config"):
             self.download_config.set_destination_directory(path)
 
-    def _set_download_mode(self, mode: DownloadType) -> None:
-        self.selected_type = mode
-        if mode == DownloadType.VIDEO:
-            self.btn_format_video.setChecked(True)
-        else:
-            self.btn_format_audio.setChecked(True)
-        self._on_format_tab_toggled()
-
     def _refresh_audio_bitrate_options(self) -> None:
         current = self.combo_audio_fmt.currentData()
         self.combo_audio_br.clear()
@@ -990,11 +982,6 @@ class InicioView(QWidget):
             self.lbl_selection_summary.setText("")
 
     # ------------------------------------------------------------ Descarga
-    def _on_browse_dest(self) -> None:
-        directory = QFileDialog.getExistingDirectory(self, "Seleccionar Carpeta de Destino")
-        if directory:
-            self.txt_dest.setText(directory)
-
     def _validated_dest_dir(self) -> Optional[str]:
         dest_dir = self.txt_dest.text().strip()
         if not os.path.isdir(dest_dir):

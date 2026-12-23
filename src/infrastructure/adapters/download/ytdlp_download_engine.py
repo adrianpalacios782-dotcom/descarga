@@ -206,6 +206,7 @@ class YtDlpDownloadEngine(IDownloadEngine):
         NATIVE_FALLBACK_CLIENTS,  # fallback nativo: yt-dlp fusiona los formatos
         None,                     # defaults de yt-dlp
         ["web_embedded"],         # cliente de embed (no exige PO token)
+        ["android_vr"],           # cliente Android VR: no exige runtime JS ni sesion
         ["android"],              # cliente Android
     ]
 
@@ -213,9 +214,20 @@ class YtDlpDownloadEngine(IDownloadEngine):
         NATIVE_FALLBACK_CLIENTS,
         None,
         ["web_embedded"],
+        ["android_vr"],
         ["android"],
         ["mweb"],
     ]
+
+    @staticmethod
+    def _is_cookie_read_error(err: Exception) -> bool:
+        """Detecta fallo al leer el almacén de cookies del navegador (abierto / DPAPI)."""
+        low = str(err).lower()
+        return (
+            ("could not copy" in low and "cookie" in low)
+            or "dpapi" in low
+            or ("could not find" in low and "cookie" in low)
+        )
 
     @staticmethod
     def _apply_clients(opts: Dict[str, Any], clients: Optional[List[str]]) -> Dict[str, Any]:
@@ -387,21 +399,52 @@ class YtDlpDownloadEngine(IDownloadEngine):
 
         info = None
         last_error = None
+        cookie_read_failed = False
         for clients in self.DOWNLOAD_CLIENT_STRATEGIES:
             attempt_opts = self._apply_clients(dict(opts), clients)
             ydl = self._ydl_factory(attempt_opts)
             try:
                 info = ydl.extract_info(task.media.url.value, download=True)
                 break
+            except DownloadCancelled:
+                raise
             except Exception as ex:
                 last_error = ex
                 logger.warning(f"Descarga de audio falló con clientes {clients or 'default'}: {ex}")
+                if self._is_cookie_read_error(ex) and opts.get("cookiesfrombrowser"):
+                    cookie_read_failed = True
+                    logger.info(
+                        "Error al leer cookies del navegador en descarga de audio; "
+                        "reintentando sin cookies del navegador."
+                    )
+                    opts.pop("cookiesfrombrowser", None)
+                    retry_opts = self._apply_clients(dict(opts), clients)
+                    ydl_retry = self._ydl_factory(retry_opts)
+                    try:
+                        info = ydl_retry.extract_info(task.media.url.value, download=True)
+                        break
+                    except DownloadCancelled:
+                        raise
+                    except Exception as retry_ex:
+                        last_error = retry_ex
+                        logger.warning(f"Reintento de audio sin cookies falló: {retry_ex}")
+                    finally:
+                        try:
+                            ydl_retry.close()
+                        except Exception:
+                            pass
             finally:
                 try:
                     ydl.close()
                 except Exception:
                     pass
-        if info is None and last_error and not opts.get("cookiesfrombrowser") and not opts.get("cookiefile"):
+        if (
+            info is None
+            and last_error
+            and not cookie_read_failed
+            and not opts.get("cookiesfrombrowser")
+            and not opts.get("cookiefile")
+        ):
             plat_name = task.media.url.detect_platform() if task.media and task.media.url else ""
             if ErrorClassifier.classify(last_error, platform_name=plat_name).is_cookie_recoverable:
                 auto_browser = get_first_available_browser()
@@ -438,7 +481,12 @@ class YtDlpDownloadEngine(IDownloadEngine):
                 from src.infrastructure.adapters.media.thumbnail_fetcher import fetch_thumbnail
                 thumb_bytes = fetch_thumbnail(task.media.thumbnail_url)
                 if thumb_bytes:
-                    thumbnail_path = os.path.join(dest_dir, f"{safe_base}_thumb.jpg")
+                    thumb_ext = ".jpg"
+                    if thumb_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                        thumb_ext = ".png"
+                    elif len(thumb_bytes) >= 12 and thumb_bytes[:4] == b"RIFF" and thumb_bytes[8:12] == b"WEBP":
+                        thumb_ext = ".webp"
+                    thumbnail_path = os.path.join(dest_dir, f"{base}_thumb{thumb_ext}")
                     with open(thumbnail_path, "wb") as fh:
                         fh.write(thumb_bytes)
             except Exception as ex:
@@ -514,6 +562,8 @@ class YtDlpDownloadEngine(IDownloadEngine):
         try:
             probe_info = self._probe_available_formats(url, cancel_token)
             available_heights = self._extract_available_video_heights(probe_info)
+        except DownloadCancelled:
+            raise
         except Exception as ex:
             logger.warning(
                 f"No se pudieron sondear formatos del servidor ({ex}). "
@@ -554,32 +604,61 @@ class YtDlpDownloadEngine(IDownloadEngine):
 
         info = None
         last_dl_error = None
-        for attempt in range(3):
+        cookie_read_failed = False
+        total_attempts = len(self.DOWNLOAD_CLIENT_STRATEGIES)
+        for attempt, clients in enumerate(self.DOWNLOAD_CLIENT_STRATEGIES):
             if attempt > 0:
-                delay = [3.0, 8.0][attempt - 1]
-                logger.info(f"Reintento de descarga {attempt + 1}/3 tras {delay}s")
+                delay = 3.0 if attempt == 1 else 5.0
+                logger.info(f"Reintento de descarga {attempt + 1}/{total_attempts} tras {delay}s")
                 time.sleep(delay)
-            attempt_opts = self._apply_clients(
-                dict(opts),
-                self.DOWNLOAD_CLIENT_STRATEGIES[attempt % len(self.DOWNLOAD_CLIENT_STRATEGIES)],
-            )
+            attempt_opts = self._apply_clients(dict(opts), clients)
             clients_used = (attempt_opts.get("extractor_args") or {}).get("youtube", {}).get("player_client")
             if clients_used:
-                logger.info(f"Intento {attempt + 1}/3 con player_client={clients_used}")
+                logger.info(f"Intento {attempt + 1}/{total_attempts} con player_client={clients_used}")
             ydl = self._ydl_factory(attempt_opts)
             try:
                 info = ydl.extract_info(url, download=True)
                 break
+            except DownloadCancelled:
+                raise
             except Exception as ex:
                 last_dl_error = ex
                 logger.warning(f"Intento de descarga {attempt + 1} falló: {ex}")
+                if self._is_cookie_read_error(ex) and opts.get("cookiesfrombrowser"):
+                    cookie_read_failed = True
+                    logger.info(
+                        "Error al leer cookies del navegador en descarga de video; "
+                        "reintentando sin cookies del navegador."
+                    )
+                    opts.pop("cookiesfrombrowser", None)
+                    retry_opts = self._apply_clients(dict(opts), clients)
+                    ydl_retry = self._ydl_factory(retry_opts)
+                    try:
+                        info = ydl_retry.extract_info(url, download=True)
+                        break
+                    except DownloadCancelled:
+                        raise
+                    except Exception as retry_ex:
+                        last_dl_error = retry_ex
+                        logger.warning(f"Reintento de video sin cookies falló: {retry_ex}")
+                    finally:
+                        try:
+                            ydl_retry.close()
+                        except Exception:
+                            pass
             finally:
                 try:
                     ydl.close()
                 except Exception:
                     pass
 
-        if info is None and last_dl_error and not opts.get("cookiesfrombrowser") and not opts.get("cookiefile"):
+        if (
+            info is None
+            and last_dl_error
+            and not cookie_read_failed
+            and not opts.get("cookiesfrombrowser")
+            and not opts.get("cookiefile")
+        ):
             plat_name = task.media.url.detect_platform() if task.media and task.media.url else ""
             if ErrorClassifier.classify(last_dl_error, platform_name=plat_name).is_cookie_recoverable:
                 auto_browser = get_first_available_browser()
@@ -805,9 +884,28 @@ class YtDlpDownloadEngine(IDownloadEngine):
                     first_error = RuntimeError(
                         f"el servidor no entregó formatos de medios reales con clientes {clients or 'default'}"
                     )
+            except DownloadCancelled:
+                raise
             except Exception as ex:
                 if first_error is None:
                     first_error = ex
+                if self._is_cookie_read_error(ex) and base_opts.get("cookiesfrombrowser"):
+                    base_opts.pop("cookiesfrombrowser", None)
+                    ydl_retry = self._ydl_factory(self._apply_clients(dict(base_opts), clients))
+                    try:
+                        info = ydl_retry.extract_info(url, download=False)
+                        formats = (info or {}).get("formats") or []
+                        if any(not FormatNormalizer.is_auxiliary_format(f) for f in formats):
+                            return info or {}
+                    except DownloadCancelled:
+                        raise
+                    except Exception:
+                        pass
+                    finally:
+                        try:
+                            ydl_retry.close()
+                        except Exception:
+                            pass
             finally:
                 try:
                     ydl.close()
@@ -845,28 +943,6 @@ class YtDlpDownloadEngine(IDownloadEngine):
             raise FormatNotFoundError(
                 f"La resolución solicitada ({std_requested}p) no está disponible para este video. "
                 f"Calidades disponibles: {', '.join(available_labels)}"
-            )
-
-    @staticmethod
-    def _validate_downloaded_quality(
-        actual_height: int,
-        requested_height: int,
-        requested_label: str,
-        actual_label: str,
-        actual_width: int = 0,
-    ) -> None:
-        """Valida que la resolución descargada se acerque a la solicitada considerando aspect ratio.
-
-        Se tolera una degradación máxima del 15% calculada sobre la altura equivalente
-        para manejar variaciones como videos panorámicos (1920x806) o 1074p.
-        """
-        from src.domain.services.quality_validator import QualityValidator
-        effective_height = QualityValidator.calculate_effective_height(actual_height, actual_width)
-        threshold = QualityValidator.TOLERANCE_THRESHOLD
-        if effective_height < requested_height * threshold:
-            raise QualityDegradationError(
-                f"Calidad degradada: se solicitó {requested_label} pero el archivo resultante "
-                f"tiene {actual_label}. La resolución solicitada no pudo ser entregada."
             )
 
     def _build_base_opts(
@@ -1067,7 +1143,7 @@ class YtDlpDownloadEngine(IDownloadEngine):
                 return
             for entry in os.listdir(dest_dir):
                 if entry.startswith(base) and (
-                    entry.endswith(".part") or entry.endswith(".tmp") or re.search(r"\.f\d+\.", entry)
+                    entry.endswith((".part", ".tmp")) or re.search(r"\.f\d+\.", entry)
                 ):
                     self._cleanup_file(os.path.join(dest_dir, entry))
         except Exception as ex:

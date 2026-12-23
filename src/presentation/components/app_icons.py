@@ -125,29 +125,6 @@ def info_icon(color: str = "#b3b3b3") -> QIcon:
     return _finish(pixmap, p)
 
 
-def check_icon(color: str = "#1db954", size: int = ICON_SIZE) -> QIcon:
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pixmap)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    circle_pen = QPen(QColor(color))
-    circle_pen.setWidthF(size * 0.07)
-    p.setPen(circle_pen)
-    margin = size * 0.1
-    p.drawEllipse(QRectF(margin, margin, size - 2 * margin, size - 2 * margin))
-    tick_pen = QPen(QColor(color))
-    tick_pen.setWidthF(size * 0.09)
-    tick_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    tick_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(tick_pen)
-    s = size / ICON_SIZE
-    p.drawLine(QPointF(13.0 * s, 20.5 * s), QPointF(18.0 * s, 25.5 * s))
-    p.drawLine(QPointF(18.0 * s, 25.5 * s), QPointF(27.5 * s, 15.0 * s))
-    p.end()
-    return QIcon(pixmap)
-
-
 NAV_ICONS = {
     0: home_icon,
     1: download_icon,
@@ -226,43 +203,6 @@ def close_icon(color: str = "#a4a4ad", size: int = 16) -> QIcon:
     return QIcon(pixmap)
 
 
-def clipboard_icon(color: str = "#b3b3b3") -> QIcon:
-    pixmap, p = _base_pixmap()
-    p.setPen(_pen(color))
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    clip = QPainterPath()
-    clip.addRoundedRect(QRectF(11.0, 9.0, 18.0, 24.0), 3.0, 3.0)
-    p.drawPath(clip)
-    tab = QPainterPath()
-    tab.addRoundedRect(QRectF(15.5, 6.5, 9.0, 6.0), 2.5, 2.5)
-    p.drawPath(tab)
-    line_pen = _pen(color)
-    line_pen.setWidthF(2.2)
-    p.setPen(line_pen)
-    p.drawLine(QPointF(15.0, 19.0), QPointF(25.0, 19.0))
-    p.drawLine(QPointF(15.0, 24.0), QPointF(22.0, 24.0))
-    return _finish(pixmap, p)
-
-
-def link_icon(color: str = "#b3b3b3") -> QIcon:
-    pixmap, p = _base_pixmap()
-    p.setPen(_pen(color))
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    top = QPainterPath()
-    top.moveTo(23.5, 10.5)
-    top.lineTo(27.0, 7.0)
-    arc = QPainterPath()
-    arc.moveTo(17.0, 17.0)
-    arc.arcTo(QRectF(20.0, 6.0, 14.0, 14.0), 90.0, -180.0)
-    p.drawPath(arc)
-    bottom_arc = QPainterPath()
-    bottom_arc.moveTo(23.0, 23.0)
-    bottom_arc.arcTo(QRectF(6.0, 20.0, 14.0, 14.0), 270.0, -180.0)
-    p.drawPath(bottom_arc)
-    p.drawLine(QPointF(15.0, 25.0), QPointF(25.0, 15.0))
-    return _finish(pixmap, p)
-
-
 def heart_icon(color: str = "#b3b3b3", filled: bool = False) -> QIcon:
     pixmap, p = _base_pixmap()
 
@@ -279,22 +219,6 @@ def heart_icon(color: str = "#b3b3b3", filled: bool = False) -> QIcon:
         p.setPen(_pen(color))
         p.setBrush(Qt.BrushStyle.NoBrush)
     p.drawPath(path)
-    return _finish(pixmap, p)
-
-
-def folder_icon(color: str = "#b3b3b3") -> QIcon:
-    pixmap, p = _base_pixmap()
-    p.setPen(_pen(color))
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    body = QPainterPath()
-    body.moveTo(8.0, 30.0)
-    body.lineTo(8.0, 12.0)
-    body.lineTo(17.0, 12.0)
-    body.lineTo(20.0, 16.0)
-    body.lineTo(32.0, 16.0)
-    body.lineTo(32.0, 30.0)
-    body.closeSubpath()
-    p.drawPath(body)
     return _finish(pixmap, p)
 
 

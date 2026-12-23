@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import os
 import re
@@ -10,7 +9,7 @@ from typing import Dict, List, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 _EXPECTED_FFMPEG_NAMES = ("ffmpeg", "ffmpeg.exe")
-_EXPECTED_FFPROBE_NAMES = ("ffprobe", "ffprobe.exe")
+_IMAGEIO_FFMPEG_RE = re.compile(r"^ffmpeg-[a-z0-9._-]+(\.exe)?$", re.IGNORECASE)
 
 
 class CancelledOperationError(RuntimeError):
@@ -75,9 +74,9 @@ class FFmpegProcessAdapter:
 
     @staticmethod
     def _is_safe_binary(path: str) -> bool:
-        """Verifica que un binario tenga un nombre esperado (ffmpeg o ffmpeg.exe)."""
+        """Verifica que un binario tenga un nombre esperado (ffmpeg, ffmpeg.exe o binario de imageio-ffmpeg)."""
         basename = os.path.basename(path).lower()
-        return basename in _EXPECTED_FFMPEG_NAMES
+        return basename in _EXPECTED_FFMPEG_NAMES or bool(_IMAGEIO_FFMPEG_RE.match(basename))
 
     def get_ffmpeg_version(self) -> str:
         """Retorna la versión de FFmpeg detectada o un mensaje de no disponible."""
@@ -108,78 +107,9 @@ class FFmpegProcessAdapter:
         available = not version.startswith("No disponible")
         return available, f"{exe} — {version}"
 
-    async def check_availability(self) -> bool:
-        """Verifica de forma asíncrona si FFmpeg se encuentra instalado y ejecutable."""
-        exe = self.get_ffmpeg_executable()
-        try:
-            process = await asyncio.create_subprocess_exec(
-                exe, "-version",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            stdout, _ = await process.communicate()
-            return process.returncode == 0 and b"ffmpeg version" in stdout.lower()
-        except Exception as ex:
-            logger.warning(f"FFmpeg no está disponible: {ex}")
-            return False
-
     def check_availability_sync(self) -> Tuple[bool, str]:
         """Verifica de forma síncrona si FFmpeg está disponible, retornando (disponible, versión)."""
         return self.check_ffmpeg_sync()
-
-    async def merge_video_audio(self, video_path: str, audio_path: str, output_path: str) -> None:
-        """Combina video y audio intentando primero -c copy; si falla, reintenta con re-codificación."""
-        exe = self.get_ffmpeg_executable()
-        base_cmd = [exe, "-y", "-i", video_path, "-i", audio_path]
-
-        copy_cmd = base_cmd + ["-c:v", "copy", "-c:a", "copy", output_path]
-        try:
-            await self._run_ffmpeg(copy_cmd, "merge (-c copy)")
-        except RuntimeError:
-            logger.info("El merge con -c copy no fue compatible; reintentando con re-codificación.")
-            reencode_cmd = base_cmd + ["-c:v", "libx264", "-preset", "fast", "-c:a", "aac", output_path]
-            await self._run_ffmpeg(reencode_cmd, "merge (re-codificación)")
-
-    async def extract_audio(self, input_path: str, output_path: str, audio_format: str = "mp3", bitrate_kbps: int = 320) -> None:
-        """Extrae y transcodifica la pista de audio a MP3 / WAV / M4A con la tasa de bits solicitada."""
-        exe = self.get_ffmpeg_executable()
-        codec_args = ["-vn"]
-
-        if audio_format.lower() == "mp3":
-            codec_args.extend(["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k"])
-        elif audio_format.lower() == "wav":
-            codec_args.extend(["-c:a", "pcm_s16le"])
-        elif audio_format.lower() == "m4a":
-            codec_args.extend(["-c:a", "aac", "-b:a", f"{bitrate_kbps}k"])
-        else:
-            raise ValueError(f"Formato de audio no soportado: {audio_format}")
-
-        cmd = [exe, "-y", "-i", input_path] + codec_args + [output_path]
-        await self._run_ffmpeg(cmd, f"extracción de audio {audio_format}")
-
-    @staticmethod
-    async def _run_ffmpeg(cmd: List[str], operation: str) -> None:
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-        _, stderr = await process.communicate()
-
-        if process.returncode != 0:
-            err_msg = stderr.decode("utf-8", errors="replace")[-2000:]
-            raise RuntimeError(f"Error durante la {operation} con FFmpeg: {err_msg}")
-
-    @staticmethod
-    def cleanup_temp_files(*file_paths: str) -> None:
-        """Elimina de forma segura archivos temporales o fragmentados (.part, .tmp, .fXXX)."""
-        for path in file_paths:
-            try:
-                if path and os.path.exists(path):
-                    os.remove(path)
-                    logger.debug(f"Archivo temporal eliminado: {path}")
-            except Exception as ex:
-                logger.warning(f"No se pudo eliminar el archivo temporal '{path}': {ex}")
 
     # ------------------------------------------------------------------ Sincrónico (hilos del motor)
 
@@ -278,8 +208,12 @@ class FFmpegProcessAdapter:
             codec_args.extend(["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k"])
         elif fmt == "m4a":
             codec_args.extend(["-c:a", "aac", "-b:a", f"{bitrate_kbps}k"])
+        elif fmt == "flac":
+            codec_args.extend(["-c:a", "flac"])
         elif fmt == "wav":
             codec_args.extend(["-c:a", "pcm_s16le"])
+        elif fmt == "opus":
+            codec_args.extend(["-c:a", "libopus", "-b:a", f"{bitrate_kbps}k"])
         else:
             raise ValueError(f"Formato de audio no soportado: {audio_format}")
 
@@ -311,91 +245,6 @@ class FFmpegProcessAdapter:
         if not os.path.exists(output_path) or os.path.getsize(output_path) <= 0:
             raise RuntimeError(f"La extracción de audio no produjo un archivo válido: {output_path}")
 
-    def merge_video_audio_sync(
-        self,
-        video_path: str,
-        audio_path: str,
-        output_path: str,
-        cancel_event: Optional[threading.Event] = None,
-    ) -> None:
-        """Combina video+audio con `-c copy` (remux sin re-codificación); si el contenedor no lo permite, re-codifica."""
-        exe = self.get_ffmpeg_executable()
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
-        def _run(cmd: List[str]) -> None:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
-            if cancel_event is not None:
-                while proc.poll() is None:
-                    if cancel_event.is_set():
-                        try:
-                            proc.kill()
-                        except Exception:
-                            pass
-                        raise CancelledOperationError("Merge cancelado por el usuario.")
-                    cancel_event.wait(0.2)
-            _, stderr = proc.communicate()
-            if proc.returncode != 0:
-                err = stderr.decode("utf-8", errors="replace")[-1500:]
-                raise RuntimeError(f"Error al fusionar con FFmpeg: {err}")
-
-        copy_cmd = [exe, "-y", "-hide_banner", "-loglevel", "error", "-i", video_path, "-i", audio_path,
-                    "-c:v", "copy", "-c:a", "copy", output_path]
-        try:
-            _run(copy_cmd)
-        except RuntimeError:
-            logger.info("El merge con -c copy no fue compatible; re-codificando a H.264/AAC.")
-            reencode_cmd = [exe, "-y", "-hide_banner", "-loglevel", "error", "-i", video_path, "-i", audio_path,
-                            "-c:v", "libx264", "-preset", "fast", "-c:a", "aac", output_path]
-            _run(reencode_cmd)
-
-    def trim_media_sync(
-        self,
-        input_path: str,
-        output_path: str,
-        start_seconds: float = 0.0,
-        end_seconds: Optional[float] = None,
-        cancel_event: Optional[threading.Event] = None,
-    ) -> None:
-        """Recorta un archivo multimedia entre start_seconds y end_seconds."""
-        exe = self.get_ffmpeg_executable()
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
-        cmd = [exe, "-y", "-hide_banner", "-loglevel", "error"]
-        if start_seconds > 0:
-            cmd.extend(["-ss", str(start_seconds)])
-        if end_seconds is not None and end_seconds > start_seconds:
-            duration = end_seconds - start_seconds
-            cmd.extend(["-t", str(duration)])
-
-        cmd.extend(["-i", input_path])
-        copy_cmd = cmd + ["-c", "copy", output_path]
-
-        def _run(run_cmd: List[str]) -> None:
-            proc = subprocess.Popen(run_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
-            if cancel_event is not None:
-                while proc.poll() is None:
-                    if cancel_event.is_set():
-                        try:
-                            proc.kill()
-                        except Exception:
-                            pass
-                        raise CancelledOperationError("Recorte cancelado por el usuario.")
-                    cancel_event.wait(0.2)
-            _, stderr = proc.communicate()
-            if proc.returncode != 0:
-                err = stderr.decode("utf-8", errors="replace")[-1500:]
-                raise RuntimeError(f"Error al recortar con FFmpeg: {err}")
-
-        try:
-            _run(copy_cmd)
-        except RuntimeError:
-            logger.info("El recorte rápido con -c copy falló; reintentando con recodificación precisa.")
-            reencode_cmd = cmd + [output_path]
-            _run(reencode_cmd)
-
-        if not os.path.exists(output_path) or os.path.getsize(output_path) <= 0:
-            raise RuntimeError(f"El recorte multimedia no produjo un archivo válido: {output_path}")
-
     def convert_audio_with_metadata_sync(
         self,
         input_path: str,
@@ -423,9 +272,7 @@ class FFmpegProcessAdapter:
             cmd.extend(["-map", "0:a", "-map", "1:v"])
             if fmt == "mp3":
                 cmd.extend(["-c:v", "mjpeg", "-id3v2_version", "3", "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)"])
-            elif fmt == "m4a":
-                cmd.extend(["-c:v", "mjpeg", "-disposition:v", "attached_pic"])
-            elif fmt == "flac":
+            elif fmt in ("m4a", "flac"):
                 cmd.extend(["-c:v", "mjpeg", "-disposition:v", "attached_pic"])
         else:
             cmd.extend(["-map", "0:a?", "-vn"])
@@ -473,8 +320,18 @@ class FFmpegProcessAdapter:
         if proc.returncode != 0:
             err_msg = stderr.decode("utf-8", errors="replace")[-1500:]
             if has_thumbnail:
-                logger.warning(f"Incrustación de carátula falló ({err_msg}). Reintentando extracción básica...")
-                return self.extract_audio_sync(input_path, output_path, audio_format=fmt, bitrate_kbps=bitrate_kbps or 320, cancel_event=cancel_event)
+                logger.warning(f"Incrustación de carátula falló ({err_msg}). Reintentando sin carátula...")
+                return self.convert_audio_with_metadata_sync(
+                    input_path=input_path,
+                    output_path=output_path,
+                    audio_format=fmt,
+                    bitrate_kbps=bitrate_kbps,
+                    thumbnail_path=None,
+                    title=title,
+                    artist=artist,
+                    album=album,
+                    cancel_event=cancel_event,
+                )
             raise RuntimeError(f"Error al procesar audio {fmt} con FFmpeg: {err_msg}")
 
         if not os.path.exists(output_path) or os.path.getsize(output_path) <= 0:

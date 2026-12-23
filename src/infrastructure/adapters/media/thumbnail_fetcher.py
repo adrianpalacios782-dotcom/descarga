@@ -45,8 +45,8 @@ def _validate_resolved_addresses(hostname: str) -> None:
         addr_str = info[4][0]
         try:
             addr = ipaddress.ip_address(addr_str)
-        except ValueError:
-            raise InsecureThumbnailUrlError(f"Dirección no válida devuelta por DNS: '{addr_str}'")
+        except ValueError as ex:
+            raise InsecureThumbnailUrlError(f"Dirección no válida devuelta por DNS: '{addr_str}'") from ex
         if (
             addr.is_private
             or addr.is_loopback

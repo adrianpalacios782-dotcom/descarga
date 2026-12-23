@@ -45,3 +45,11 @@ def test_parse_probe_mp3():
 def test_parse_probe_unreadable():
     result = FFmpegProcessAdapter.parse_probe_output("")
     assert "error" in result
+
+
+def test_is_safe_binary_accepts_standard_and_imageio_names():
+    assert FFmpegProcessAdapter._is_safe_binary("C:/app/ffmpeg.exe") is True
+    assert FFmpegProcessAdapter._is_safe_binary("/usr/bin/ffmpeg") is True
+    assert FFmpegProcessAdapter._is_safe_binary("C:/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe") is True
+    assert FFmpegProcessAdapter._is_safe_binary("C:/Windows/System32/calc.exe") is False
+    assert FFmpegProcessAdapter._is_safe_binary("C:/tmp/evil-ffmpeg.exe") is False

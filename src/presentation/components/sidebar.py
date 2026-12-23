@@ -55,7 +55,6 @@ class SidebarWidget(QFrame):
 
         self.button_group = QButtonGroup(self)
         self.button_group.setExclusive(True)
-        self._badges: dict[int, QLabel] = {}
 
         for group_index, (group_title, items) in enumerate(_NAV_GROUPS):
             if group_index > 0:
@@ -124,25 +123,7 @@ class SidebarWidget(QFrame):
         btn.setCursor(self.cursor())
         self.button_group.addButton(btn, index)
         row_layout.addWidget(btn, stretch=1)
-
-        badge = QLabel("")
-        badge.setObjectName("NavBadge")
-        badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.hide()
-        self._badges[index] = badge
-        row_layout.addWidget(badge, alignment=Qt.AlignmentFlag.AlignVCenter)
         return row
-
-    def set_badge(self, nav_index: int, count: int) -> None:
-        """Actualiza el contador de una sección; se oculta cuando es cero."""
-        badge = self._badges.get(nav_index)
-        if badge is None:
-            return
-        if count > 0:
-            badge.setText(str(count))
-            badge.show()
-        else:
-            badge.hide()
 
     def changeEvent(self, event: object) -> None:  # noqa: N802
         super().changeEvent(event)  # type: ignore[arg-type]

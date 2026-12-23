@@ -91,7 +91,7 @@ LEGACY_CLIENT_ALIASES: Dict[str, str] = {
 #: ``ios`` aporta DASH (video-only de alta resolucion) sin PO token.
 #: ``android`` y ``web`` cierran la lista: exigen PO token, pero si el usuario
 #: aporta uno o tiene cuenta Premium sus formatos no se descartan.
-ANONYMOUS_FALLBACK_CLIENTS: List[str] = ["web_embedded", "ios", "android", "web"]
+ANONYMOUS_FALLBACK_CLIENTS: List[str] = ["web_embedded", "ios", "android_vr", "android", "web"]
 
 #: Lista de clientes cuando hay SESION (cookies del navegador o cookies.txt).
 #:
@@ -102,6 +102,7 @@ ANONYMOUS_FALLBACK_CLIENTS: List[str] = ["web_embedded", "ios", "android", "web"
 AUTHENTICATED_FALLBACK_CLIENTS: List[str] = [
     "web_embedded",
     "ios",
+    "android_vr",
     "android",
     "web",
     "web_creator",
@@ -179,7 +180,7 @@ def get_supported_player_clients() -> Optional[Set[str]]:
 def resolve_player_clients(clients: Optional[Sequence[str]]) -> List[str]:
     """Normaliza una lista de player_client: alias historicos + filtro de soportados.
 
-    - ``tv_embedded`` se traduce a ``tv_simply`` (su equivalente vigente).
+    - ``tv_embedded`` se traduce a ``tv_downgraded`` (su equivalente vigente).
     - Los clientes que la version de yt-dlp instalada no soporta se descartan.
       yt-dlp NO falla ante un cliente invalido: solo avisa ("Skipping
       unsupported client") y cae a los clientes por defecto, es decir, se

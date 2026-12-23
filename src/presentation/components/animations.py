@@ -29,8 +29,3 @@ def fade_in(widget: QWidget, duration_ms: int = FADE_IN_MS, enabled: bool = True
 
     animation.finished.connect(_cleanup)
     animation.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
-
-
-def set_animations_enabled_default() -> bool:
-    """Preferencia por defecto de animaciones (centralizada para coherencia)."""
-    return True

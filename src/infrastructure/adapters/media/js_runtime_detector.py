@@ -14,6 +14,7 @@ calidades altas.
 import logging
 import os
 import shutil
+import sys
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -69,8 +70,33 @@ def _runtime_version(path: str) -> Optional[Tuple[int, ...]]:
     return tuple(parts) if parts else None
 
 
+def _find_bundled_runtime(executable: str) -> Optional[str]:
+    """Busca un runtime JS embebido junto al ejecutable o en la carpeta bin/."""
+    names = (f"{executable}.exe", executable) if os.name == "nt" else (executable,)
+    search_dirs: List[str] = []
+    if getattr(sys, "frozen", False):
+        app_dir = os.path.dirname(sys.executable)
+        search_dirs.extend([
+            app_dir,
+            os.path.join(app_dir, "bin"),
+            os.path.join(app_dir, "_internal"),
+            os.path.join(app_dir, "_internal", "bin"),
+        ])
+    search_dirs.append(os.path.join(os.getcwd(), "bin"))
+
+    for directory in search_dirs:
+        for name in names:
+            candidate = os.path.join(directory, name)
+            if os.path.isfile(candidate):
+                return candidate
+    return None
+
+
 def _find_node() -> Optional[str]:
     """Localiza el ejecutable de Node.js."""
+    bundled = _find_bundled_runtime("node")
+    if bundled:
+        return bundled
     found = shutil.which("node")
     if found:
         return found
@@ -96,7 +122,7 @@ def detect_js_runtimes() -> Dict[str, Dict[str, Any]]:
     for key, executable in _EXECUTABLES:
         if key == "node":
             continue
-        found = shutil.which(executable)
+        found = _find_bundled_runtime(executable) or shutil.which(executable)
         if found:
             candidates.append((key, found))
 

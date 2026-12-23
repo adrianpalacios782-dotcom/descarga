@@ -2,10 +2,10 @@
 ; La versión se inyecta desde build_release.ps1 leyendo src/__init__.py
 ; (única fuente de verdad). El default permite compilar standalone.
 #ifndef APP_VERSION
-#define APP_VERSION "1.5.4"
+#define APP_VERSION "1.5.5"
 #endif
 #ifndef APP_VERSION_QUAD
-#define APP_VERSION_QUAD "1.5.4.0"
+#define APP_VERSION_QUAD "1.5.5.0"
 #endif
 AppId={{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
 AppName=osvaldoDownloaderPro
@@ -65,6 +65,9 @@ Source: "dist\osvaldoDownloaderPro\osvaldoDownloaderPro.exe"; DestDir: "{app}"; 
 ; FFmpeg binaries
 Source: "dist\osvaldoDownloaderPro\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\osvaldoDownloaderPro\ffprobe.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Optional bundled JS runtimes for YouTube EJS challenges (deno / quickjs)
+Source: "dist\osvaldoDownloaderPro\deno.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "dist\osvaldoDownloaderPro\qjs.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 ; Internal directory (PySide6, yt-dlp, curl_cffi, Python runtime, etc.)
 Source: "dist\osvaldoDownloaderPro\_internal\*"; DestDir: "{app}\_internal"; Flags: recursesubdirs createallsubdirs ignoreversion
 ; Assets (iconos y recursos de marca)
@@ -84,8 +87,6 @@ Type: filesandordirs; Name: "{app}\assets"
 
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
-var
-  ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin

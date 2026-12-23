@@ -29,9 +29,8 @@ class SQLiteFavoriteRepository(IFavoriteRepository):
                 created_at TEXT NOT NULL
             );
         """
-        with self._lock:
-            with self._db.get_connection() as conn:
-                conn.execute(query)
+        with self._lock, self._db.get_connection() as conn:
+            conn.execute(query)
 
     def add(self, item: FavoriteItem) -> None:
         """Inserta o actualiza un favorito en la base de datos."""
@@ -45,35 +44,32 @@ class SQLiteFavoriteRepository(IFavoriteRepository):
                 duration_seconds = excluded.duration_seconds,
                 thumbnail_url = excluded.thumbnail_url
         """
-        with self._lock:
-            with self._db.get_connection() as conn:
-                conn.execute(
-                    query,
-                    (
-                        item.url,
-                        item.title,
-                        item.author,
-                        item.platform,
-                        item.duration_seconds,
-                        item.thumbnail_url,
-                        item.created_at.isoformat(),
-                    ),
-                )
+        with self._lock, self._db.get_connection() as conn:
+            conn.execute(
+                query,
+                (
+                    item.url,
+                    item.title,
+                    item.author,
+                    item.platform,
+                    item.duration_seconds,
+                    item.thumbnail_url,
+                    item.created_at.isoformat(),
+                ),
+            )
 
     def remove(self, url: str) -> None:
         """Elimina un favorito de la base de datos."""
         query = "DELETE FROM user_favorites WHERE url = ?"
-        with self._lock:
-            with self._db.get_connection() as conn:
-                conn.execute(query, (url,))
+        with self._lock, self._db.get_connection() as conn:
+            conn.execute(query, (url,))
 
     def exists(self, url: str) -> bool:
         """Verifica si una URL está registrada en favoritos."""
         query = "SELECT 1 FROM user_favorites WHERE url = ? LIMIT 1"
-        with self._lock:
-            with self._db.get_connection() as conn:
-                cursor = conn.execute(query, (url,))
-                return cursor.fetchone() is not None
+        with self._lock, self._db.get_connection() as conn:
+            cursor = conn.execute(query, (url,))
+            return cursor.fetchone() is not None
 
     def get_all(self) -> List[FavoriteItem]:
         """Obtiene la lista completa de favoritos ordenados por fecha descendente."""
@@ -83,24 +79,23 @@ class SQLiteFavoriteRepository(IFavoriteRepository):
             ORDER BY created_at DESC
         """
         results: List[FavoriteItem] = []
-        with self._lock:
-            with self._db.get_connection() as conn:
-                cursor = conn.execute(query)
-                for row in cursor.fetchall():
-                    try:
-                        created = datetime.fromisoformat(row[6])
-                    except (ValueError, TypeError):
-                        created = datetime.now()
+        with self._lock, self._db.get_connection() as conn:
+            cursor = conn.execute(query)
+            for row in cursor.fetchall():
+                try:
+                    created = datetime.fromisoformat(row[6])
+                except (ValueError, TypeError):
+                    created = datetime.now()
 
-                    results.append(
-                        FavoriteItem(
-                            url=str(row[0]),
-                            title=str(row[1]),
-                            author=str(row[2]),
-                            platform=str(row[3]),
-                            duration_seconds=float(row[4]),
-                            thumbnail_url=str(row[5]),
-                            created_at=created,
-                        )
+                results.append(
+                    FavoriteItem(
+                        url=str(row[0]),
+                        title=str(row[1]),
+                        author=str(row[2]),
+                        platform=str(row[3]),
+                        duration_seconds=float(row[4]),
+                        thumbnail_url=str(row[5]),
+                        created_at=created,
                     )
+                )
         return results

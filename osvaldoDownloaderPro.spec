@@ -21,6 +21,9 @@ ROOT = os.path.abspath('.')
 # Collectar yt_dlp completo (incluye sus extractors, hooks y dependencias)
 ytdlp_datas, ytdlp_binaries, ytdlp_hiddenimports = collect_all('yt_dlp')
 
+# Collectar yt_dlp_ejs (solver local de retos JS de YouTube para clientes sin acceso a GitHub)
+ejs_datas, ejs_binaries, ejs_hiddenimports = collect_all('yt_dlp_ejs')
+
 # Collectar curl_cffi completo (incluye _wrapper.pyd y datos)
 curl_datas, curl_binaries, curl_hiddenimports = collect_all('curl_cffi')
 
@@ -46,14 +49,15 @@ a = Analysis(
     # bin\\ a la raiz de dist tras el build (layout unico esperado por
     # installer.iss y FFmpegProcessAdapter). Incluirlos tambien via Analysis
     # los duplicaria dentro de _internal (+150 MB sin beneficio).
-    binaries=ytdlp_binaries + curl_binaries + iio_binaries,
+    binaries=ytdlp_binaries + ejs_binaries + curl_binaries + iio_binaries,
     # Assets de UI: los temas QSS se generan desde codigo
     # (src/presentation/styles/theme.py -> build_qss), no hay archivos
     # externos que empacar. Si se agregan iconos/recursos, van aqui:
     #   datas=[(os.path.join(ROOT, 'assets'), 'assets')] + ...
-    datas=ytdlp_datas + curl_datas + iio_datas + [(os.path.join(ROOT, 'assets'), 'assets')],
+    datas=ytdlp_datas + ejs_datas + curl_datas + iio_datas + [(os.path.join(ROOT, 'assets'), 'assets')],
     hiddenimports=(
         ytdlp_hiddenimports
+        + ejs_hiddenimports
         + curl_hiddenimports
         + iio_hiddenimports
         + pyside6_hidden

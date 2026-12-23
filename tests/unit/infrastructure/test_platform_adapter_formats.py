@@ -155,6 +155,7 @@ class TestAdapterDegenerateResponses:
             "default": "storyboards",
             "web_embedded": "storyboards",
             "ios": "storyboards",
+            "android_vr": "storyboards",
             "android": "storyboards",
             "mweb": "storyboards",
         })
@@ -197,11 +198,12 @@ class TestAdapterDegenerateResponses:
             "default": "error",
             "web_embedded": "error",
             "ios": "error",
+            "android_vr": "error",
             "android": "capped",
         })
         adapter = YouTubeAdapter()
         metadata = adapter.analyze(Url("https://www.youtube.com/watch?v=F3tKutGo1Fo"))
-        assert calls == [NATIVE_KEY, "default", "web_embedded", "ios", "android"]
+        assert calls == [NATIVE_KEY, "default", "web_embedded", "ios", "android_vr", "android"]
         labels = [o.label for o in metadata.video_quality_options]
         assert labels == ["360p"], "Solo hay una altura real: sin síntetica 'Mejor calidad'"
         assert metadata.video_quality_options[0].video_format_id == "18"
@@ -215,12 +217,13 @@ class TestAdapterDegenerateResponses:
             "default": "audio",
             "web_embedded": "audio",
             "ios": "audio",
+            "android_vr": "audio",
             "android": "audio",
             "mweb": "audio",
         })
         adapter = YouTubeAdapter()
         metadata = adapter.analyze(Url("https://www.youtube.com/watch?v=eUX086mraqc"))
-        assert calls == [NATIVE_KEY, "default", "web_embedded", "ios", "android", "mweb"], "Debe agotar estrategias buscando video"
+        assert calls == [NATIVE_KEY, "default", "web_embedded", "ios", "android_vr", "android", "mweb"], "Debe agotar estrategias buscando video"
         assert metadata.audio_formats, "Debe conservar las pistas de audio"
         assert not metadata.video_quality_options
 
@@ -230,6 +233,7 @@ class TestAdapterDegenerateResponses:
             "default": "storyboards",
             "web_embedded": "storyboards",
             "ios": "storyboards",
+            "android_vr": "storyboards",
             "android": "storyboards",
             "mweb": "storyboards",
         })

@@ -174,12 +174,6 @@ class DownloadConfigWidget(QFrame):
         if path and path.strip():
             self.txt_dest.setText(path.strip())
 
-    def get_sanitized_filename(self, fallback: str = "descarga") -> str:
-        custom_name = self.txt_filename.text().strip()
-        if not custom_name:
-            custom_name = fallback
-        return self.sanitize_filename(custom_name)
-
     def get_time_range(self) -> Optional[TimeRange]:
         """Retorna el TimeRange si el recorte está activo y tiene valores válidos."""
         if not self.chk_trim.isChecked():

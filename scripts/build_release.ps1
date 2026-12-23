@@ -173,6 +173,16 @@ foreach ($r in @("ffmpeg.exe", "ffprobe.exe")) {
     if (-not (Test-Path -LiteralPath (Join-Path $AppDir $r))) { Write-Fail "Falta artefacto requerido: $r"; exit 1 }
 }
 
+# Proveer runtime JS embebido opcional (deno.exe / qjs.exe) desde bin\ si existe,
+# para resolver retos JS de YouTube en equipos sin Node.js instalado.
+foreach ($jsBin in @("deno.exe", "qjs.exe")) {
+    $jsSrc = Join-Path $ProjectRoot "bin\$jsBin"
+    if (Test-Path -LiteralPath $jsSrc) {
+        Copy-Item -LiteralPath $jsSrc -Destination (Join-Path $AppDir $jsBin) -Force
+        Write-Step "Runtime JS incluido en dist: $jsBin"
+    }
+}
+
 # Proveer assets/ (icono de la aplicacion) en la raiz de dist para el instalador
 $assetsSrc = Join-Path $ProjectRoot "assets"
 $assetsDst = Join-Path $AppDir "assets"

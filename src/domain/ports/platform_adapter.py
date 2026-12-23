@@ -11,12 +11,10 @@ class IPlatformAdapter(ABC):
     @abstractmethod
     def detect(self, url: Url) -> bool:
         """Determina si este adaptador puede procesar la URL proporcionada."""
-        pass
 
     @abstractmethod
     def analyze(self, url: Url) -> MediaMetadata:
         """Analiza la URL y extrae la información normalizada del medio."""
-        pass
 
     def analyze_playlist(self, url: Url) -> Optional[PlaylistMetadata]:
         """Analiza una lista de reproducción / álbum (opcionalmente implementado por adaptadores compatibles)."""

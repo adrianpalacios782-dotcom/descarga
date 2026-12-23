@@ -10,19 +10,15 @@ class IFavoriteRepository(ABC):
     @abstractmethod
     def add(self, item: FavoriteItem) -> None:
         """Guarda o actualiza un elemento en favoritos."""
-        pass
 
     @abstractmethod
     def remove(self, url: str) -> None:
         """Elimina un elemento de favoritos dada su URL."""
-        pass
 
     @abstractmethod
     def exists(self, url: str) -> bool:
         """Comprueba si una URL ya se encuentra en favoritos."""
-        pass
 
     @abstractmethod
     def get_all(self) -> List[FavoriteItem]:
         """Obtiene todos los elementos favoritos ordenados por fecha de creación descendente."""
-        pass

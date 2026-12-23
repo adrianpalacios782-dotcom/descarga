@@ -8,7 +8,6 @@ class ISettingsRepository(ABC):
     @abstractmethod
     def get(self, key: str, default: Any = None) -> Any:
         """Obtiene el valor de una configuración por su clave."""
-        pass
 
     @abstractmethod
     def set(
@@ -19,9 +18,7 @@ class ISettingsRepository(ABC):
         category: str = "general",
     ) -> None:
         """Guarda o actualiza una configuración en el almacenamiento persistente."""
-        pass
 
     @abstractmethod
     def get_all(self) -> Dict[str, Any]:
         """Obtiene todas las configuraciones persistidas como diccionario clave-valor tipado."""
-        pass

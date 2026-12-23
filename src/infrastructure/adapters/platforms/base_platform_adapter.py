@@ -59,6 +59,7 @@ class BasePlatformAdapter(IPlatformAdapter):
         None,                     # defaults de yt-dlp (visionos + web)
         ["web_embedded"],         # cliente de embed (no exige PO token)
         ["ios"],                  # cliente iOS: DASH sin PO token
+        ["android_vr"],           # cliente Android VR: no exige runtime JS ni sesion
         ["android"],              # cliente Android: contenido real aunque limitado (sin PO token)
         ["mweb"],                 # cliente web movil
     ]
@@ -110,14 +111,6 @@ class BasePlatformAdapter(IPlatformAdapter):
     def set_cookies_from_browser(self, browser: Optional[str]) -> None:
         """Actualiza el navegador de cookies global (firefox/chrome/edge/...)."""
         self.cookies_from_browser = browser.strip() if browser and browser.strip() else None
-
-    @staticmethod
-    def _filter_supported_clients(player_clients: List[str]) -> List[str]:
-        """Normaliza los player_client: alias historicos + descarte de no soportados.
-
-        Ver ``youtube_client_strategy.resolve_player_clients``.
-        """
-        return resolve_player_clients(player_clients)
 
     @staticmethod
     def _detect_js_runtimes() -> Dict[str, Dict[str, Any]]:
@@ -595,7 +588,14 @@ class BasePlatformAdapter(IPlatformAdapter):
         errors: List[str] = []
         info = self._extract_playlist_info(url, errors)
 
-        if info is None and not self._has_effective_cookies():
+        if info is None and self._has_cookie_read_error(errors):
+            logger.info(
+                "Error al leer cookies del navegador en análisis de lista; "
+                "reintentando sin cookies del navegador."
+            )
+            info = self._extract_playlist_info(url, errors, disable_browser_cookies=True)
+
+        if info is None and not self._has_effective_cookies() and not self._has_cookie_read_error(errors):
             plat_name = url.detect_platform()
             if self._is_cookie_recoverable(errors, plat_name):
                 auto_browser = get_first_available_browser()
@@ -649,10 +649,14 @@ class BasePlatformAdapter(IPlatformAdapter):
         self,
         url: Url,
         errors: List[str],
+        disable_browser_cookies: bool = False,
         browser_override: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Extrae la lista de reproducción; devuelve None si no se pudo."""
-        opts = self._build_ydl_opts(browser_override=browser_override)
+        opts = self._build_ydl_opts(
+            disable_browser_cookies=disable_browser_cookies,
+            browser_override=browser_override,
+        )
         opts["extract_flat"] = "in_playlist"
         opts["noplaylist"] = False
 
@@ -666,5 +670,5 @@ class BasePlatformAdapter(IPlatformAdapter):
         if not info or not isinstance(info, dict):
             errors.append("La plataforma devolvió una lista vacía o no válida.")
             return None
-        return info
+        return dict(info)
 

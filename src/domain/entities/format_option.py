@@ -34,22 +34,12 @@ class VideoQualityOption:
     is_best_quality: bool = False
     height_estimated: bool = False
 
-    def get_display_label(self) -> str:
-        if self.badge:
-            return f"{self.label:<12} {self.badge}"
-        return self.label
-
     def get_technical_info(self) -> str:
         """Devuelve la información técnica secundaria (ext · fps · flujos · tamaño)."""
         parts = [self.extension.upper()]
         if self.fps and self.fps > 0:
             parts.append(f"{int(self.fps)} FPS")
-        if self.is_best_quality:
-            parts.append("Video + Audio")
-        elif self.needs_ffmpeg_merge:
-            parts.append("Video + Audio")
-        else:
-            parts.append("Video + Audio")
+        parts.append("Video + Audio")
 
         # Un formato sin filesize/filesize_approx NUNCA se descarta: se muestra
         # explícitamente que el tamaño no está disponible.

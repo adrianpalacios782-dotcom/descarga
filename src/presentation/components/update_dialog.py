@@ -188,11 +188,6 @@ class UpdateDialog(QDialog):
         self.status_label.setStyleSheet(f"font-size: 12px; font-weight: 600; color: {color};")
         self.status_label.setText(text)
 
-    def on_verification_started(self) -> None:
-        if self._state == "downloading":
-            self.progress_bar.setValue(100)
-            self.set_status("Verificando integridad del instalador (SHA-256)…")
-
     def on_ready_to_install(self) -> None:
         self._state = "installing"
         self.progress_bar.setRange(0, 100)

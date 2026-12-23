@@ -56,7 +56,7 @@ class AudioPreset(str, Enum):
             AudioPreset.M4A_AAC: "256k",
             AudioPreset.OPUS: "160k",
         }
-        return bitrates.get(self, None)
+        return bitrates.get(self)
 
     @classmethod
     def from_string(cls, val: str) -> "AudioPreset":

@@ -78,3 +78,75 @@ def test_cookie_file_injection(tmp_path):
     for a in registry._adapters:
         if isinstance(a, BasePlatformAdapter):
             assert a.cookiefile == str(cookie_file)
+
+
+def test_audio_download_retries_without_browser_cookies_on_lock_error(tmp_path):
+    from unittest.mock import MagicMock
+    from src.domain.entities.download_task import DownloadTask
+    from src.domain.entities.format_option import DownloadType, FormatOption
+    from src.domain.entities.media_metadata import MediaMetadata
+    from src.domain.value_objects.download_id import DownloadId
+    from src.domain.value_objects.media_id import MediaId
+    from src.domain.value_objects.url import Url
+
+    seen_opts = []
+
+    class FakeYDL:
+        def __init__(self, opts):
+            self.opts = opts
+            seen_opts.append(dict(opts))
+
+        def extract_info(self, url, download=True):
+            if "cookiesfrombrowser" in self.opts:
+                raise RuntimeError("Could not copy Chrome cookie database")
+            src_path = tmp_path / "song.audio_src.webm"
+            src_path.write_bytes(b"fake-audio-bytes")
+            return {"_filename": str(src_path)}
+
+        def close(self):
+            pass
+
+    ffmpeg = MagicMock()
+    ffmpeg.get_ffmpeg_executable.return_value = "ffmpeg"
+
+    def fake_convert(input_path, output_path, **kwargs):
+        with open(output_path, "wb") as fh:
+            fh.write(b"fake-mp3-data")
+
+    ffmpeg.convert_audio_with_metadata_sync.side_effect = fake_convert
+    ffmpeg.probe_streams.return_value = {"audio": {"codec": "mp3"}, "duration_seconds": 10.0}
+
+    fmt = FormatOption(
+        format_id="audio_best",
+        extension="mp3",
+        download_type=DownloadType.AUDIO,
+        is_audio_only=True,
+        target_audio_format="mp3",
+        target_audio_bitrate=192,
+    )
+    media = MediaMetadata(
+        media_id=MediaId("vid1"),
+        url=Url("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        platform="YouTube",
+        title="Song",
+        formats=[fmt],
+    )
+    dest = tmp_path / "song.mp3"
+    task = DownloadTask(
+        id=DownloadId("task-audio-1"),
+        media=media,
+        selected_format=fmt,
+        destination_path=str(dest),
+    )
+
+    engine = YtDlpDownloadEngine(
+        ffmpeg_adapter=ffmpeg,
+        ydl_factory=FakeYDL,
+        cookies_from_browser="chrome",
+    )
+    engine._do_download(task, threading.Event(), threading.Event())
+
+    assert len(seen_opts) == 2
+    assert seen_opts[0].get("cookiesfrombrowser") == ("chrome",)
+    assert "cookiesfrombrowser" not in seen_opts[1]
+    assert dest.exists() and dest.stat().st_size > 0

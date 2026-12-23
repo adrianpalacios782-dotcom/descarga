@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # Release de osvaldoDownloaderPro
 #
 # Publica el instalador en GitHub Releases SIEMPRE con los dos assets
@@ -153,6 +153,27 @@ jobs:
             Copy-Item -LiteralPath $src.FullName -Destination (Join-Path "bin" $b) -Force
           }
           & .\bin\ffmpeg.exe -version | Select-Object -First 1
+
+      # Runtime JS ligero (Deno) embebido junto al exe para que los clientes
+      # finales resuelvan los retos JS de YouTube sin instalar Node.js.
+      - name: Descargar Deno (runtime JS para YouTube)
+        shell: pwsh
+        run: |
+          $denoUrl = $env:DENO_URL
+          if (-not $denoUrl) {
+            $denoUrl = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
+          }
+          Write-Host "Descargando Deno desde: $denoUrl"
+          New-Item -ItemType Directory -Path bin -Force | Out-Null
+          $zip = Join-Path $env:RUNNER_TEMP "deno.zip"
+          curl.exe -sSL --retry 3 --retry-delay 5 -o $zip $denoUrl
+          if ($LASTEXITCODE -ne 0) { Write-Error "Fallo al descargar Deno"; exit 1 }
+          $outDir = Join-Path $env:RUNNER_TEMP "deno"
+          Expand-Archive -LiteralPath $zip -DestinationPath $outDir -Force
+          $denoExe = Get-ChildItem -Path $outDir -Filter "deno.exe" -Recurse -File | Select-Object -First 1
+          if (-not $denoExe) { Write-Error "No se encontro deno.exe en el zip de Deno"; exit 1 }
+          Copy-Item -LiteralPath $denoExe.FullName -Destination (Join-Path "bin" "deno.exe") -Force
+          & .\bin\deno.exe --version | Select-Object -First 1
 
       - name: Detectar Inno Setup 6
         shell: pwsh

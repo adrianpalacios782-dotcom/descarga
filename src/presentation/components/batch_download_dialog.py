@@ -142,7 +142,7 @@ class BatchDownloadDialog(QDialog):
         urls: List[str] = []
         for line in raw_text.splitlines():
             cleaned = line.strip()
-            if cleaned.startswith("http://") or cleaned.startswith("https://"):
+            if cleaned.startswith(("http://", "https://")):
                 urls.append(cleaned)
         return urls
 

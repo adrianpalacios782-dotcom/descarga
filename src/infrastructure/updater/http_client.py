@@ -24,12 +24,10 @@ from src.domain.exceptions.domain_exceptions import UpdateError
 
 class DisallowedRedirectError(UpdateError):
     """Una redirección intentó salir del conjunto de hosts permitidos."""
-    pass
 
 
 class UnsafeUrlError(UpdateError):
     """URL rechazada: esquema u host no permitido por la política."""
-    pass
 
 
 def _url_host_allowed(url: str, allowed_hosts: frozenset[str]) -> bool:

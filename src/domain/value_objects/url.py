@@ -183,7 +183,7 @@ class Url:
             return "Twitch"
         elif host in ("kick.com",) or host.endswith(".kick.com"):
             return "Kick"
-        elif host in ("twitter.com", "x.com", "t.co") or host.endswith(".twitter.com") or host.endswith(".x.com"):
+        elif host in ("twitter.com", "x.com", "t.co") or host.endswith((".twitter.com", ".x.com")):
             return "Twitter"
         elif host in ("reddit.com", "v.redd.it") or host.endswith(".reddit.com"):
             return "Reddit"
@@ -220,7 +220,5 @@ def is_playlist(url_str: str) -> bool:
     query = parsed.query.lower()
     if "list=" in query:
         return True
-    if any(path.startswith(p) for p in ("/playlist", "/sets/", "/album/")):
-        return True
-    return False
+    return any(path.startswith(p) for p in ("/playlist", "/sets/", "/album/"))
 

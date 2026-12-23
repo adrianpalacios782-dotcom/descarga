@@ -296,11 +296,6 @@ class ConfiguracionView(QWidget):
         return row
 
     # -------------------------------------------------------- Persistencia
-    def set_settings_repository(self, repo: ISettingsRepository) -> None:
-        """Asigna el repositorio de configuraciones y carga los valores actuales."""
-        self.settings_repo = repo
-        self.load_settings()
-
     def load_settings(self) -> None:
         """Carga las configuraciones persistidas en los controles visuales."""
         if self.settings_repo is None:

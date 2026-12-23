@@ -10,22 +10,18 @@ class IDownloadRepository(ABC):
     @abstractmethod
     def save(self, task: DownloadTask) -> None:
         """Guarda o actualiza una tarea de descarga en la persistencia."""
-        pass
 
     @abstractmethod
     def get_by_id(self, task_id: DownloadId) -> Optional[DownloadTask]:
         """Obtiene una tarea de descarga por su identificador único."""
-        pass
 
     @abstractmethod
     def get_all(self) -> List[DownloadTask]:
         """Obtiene la lista completa de tareas de descarga registradas."""
-        pass
 
     @abstractmethod
     def delete(self, task_id: DownloadId) -> None:
         """Elimina una tarea de descarga de la persistencia."""
-        pass
 
     @abstractmethod
     def get_paginated(
@@ -38,7 +34,6 @@ class IDownloadRepository(ABC):
         descending: bool = True,
     ) -> List[DownloadTask]:
         """Obtiene una lista paginada de tareas de descarga con filtros y ordenamiento configurables."""
-        pass
 
     @abstractmethod
     def count(
@@ -47,4 +42,3 @@ class IDownloadRepository(ABC):
         platform_filter: Optional[str] = None,
     ) -> int:
         """Retorna el número total de tareas que coinciden con los filtros especificados."""
-        pass

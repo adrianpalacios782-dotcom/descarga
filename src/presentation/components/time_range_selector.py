@@ -429,16 +429,6 @@ class TimeRangeSelectorWidget(QFrame):
         except Exception:
             return None
 
-    def set_time_range(self, time_range: Optional[TimeRange]) -> None:
-        """Establece programáticamente el intervalo de recorte."""
-        if not time_range:
-            self.chk_enable.setChecked(False)
-            return
-
-        self.chk_enable.setChecked(True)
-        end_val = time_range.end_seconds if time_range.end_seconds is not None else self._total_duration
-        self._set_ui_values(time_range.start_seconds, end_val)
-
     def is_enabled(self) -> bool:
         return self.chk_enable.isChecked()
 

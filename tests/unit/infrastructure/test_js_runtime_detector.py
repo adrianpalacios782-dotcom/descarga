@@ -40,8 +40,23 @@ class TestRuntimeDetection:
     def test_no_runtime_returns_an_empty_dict(self, monkeypatch) -> None:
         _patch_which(monkeypatch, {})
         _patch_version(monkeypatch, {})
+        monkeypatch.setattr(jrd, "_find_bundled_runtime", lambda _exe: None)
 
         assert detect_js_runtimes() == {}
+
+    def test_bundled_deno_in_bin_dir_is_detected_without_path(self, monkeypatch, tmp_path) -> None:
+        _patch_which(monkeypatch, {})
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        deno_bin = bin_dir / ("deno.exe" if jrd.os.name == "nt" else "deno")
+        deno_bin.write_bytes(b"")
+        monkeypatch.chdir(tmp_path)
+        _patch_version(monkeypatch, {deno_bin.name: (2, 3, 1)})
+
+        runtimes = detect_js_runtimes()
+
+        assert "deno" in runtimes
+        assert runtimes["deno"]["path"] == str(deno_bin)
 
     def test_node_is_detected(self, monkeypatch) -> None:
         _patch_which(monkeypatch, {"node": "C:/nodejs/node.exe"})
