@@ -53,6 +53,7 @@ from src.infrastructure.event_bus.in_process_event_bus import InProcessEventBus
 logger = logging.getLogger(__name__)
 
 _SAFE_FORMAT_ID_RE = re.compile(r"^[a-zA-Z0-9_\-]+$")
+_SUPPORTED_AUDIO_OUTPUT_FORMATS = ("mp3", "m4a", "wav", "flac", "opus")
 
 
 def apply_subtitle_options(
@@ -379,7 +380,8 @@ class YtDlpDownloadEngine(IDownloadEngine):
         fmt = task.selected_format
         _, dest_ext = os.path.splitext(task.destination_path)
         dest_ext_clean = dest_ext.lstrip(".").lower()
-        explicit_fmt = (fmt.target_audio_format or "").lower()
+        raw_explicit_fmt = (fmt.target_audio_format or "").lower()
+        explicit_fmt = raw_explicit_fmt if raw_explicit_fmt in _SUPPORTED_AUDIO_OUTPUT_FORMATS else ""
 
         if task.audio_preset:
             preset_fmt = task.audio_preset.extension.lower()
@@ -397,7 +399,10 @@ class YtDlpDownloadEngine(IDownloadEngine):
                 else:
                     bitrate = preset_br
         else:
-            target_fmt = explicit_fmt or (dest_ext_clean if dest_ext_clean in ("mp3", "m4a", "wav", "flac", "opus") else "mp3")
+            target_fmt = (
+                explicit_fmt
+                or (dest_ext_clean if dest_ext_clean in _SUPPORTED_AUDIO_OUTPUT_FORMATS else "mp3")
+            )
             bitrate = fmt.target_audio_bitrate or 192
 
         # Garantizar siempre que la extensión del archivo destino coincida con el

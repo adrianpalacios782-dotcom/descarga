@@ -293,7 +293,7 @@ class InicioView(QWidget):
         seg_layout.setSpacing(4)
 
         self.btn_format_video = QPushButton("▶ Vídeo")
-        self.btn_format_audio = QPushButton("♪ Audio")
+        self.btn_format_audio = QPushButton("♪ Audio (MP3)")
         self.btn_format_recommended = QPushButton("★ Recomendado")
         for btn in (self.btn_format_video, self.btn_format_audio, self.btn_format_recommended):
             btn.setObjectName("SegmentButton")
@@ -379,7 +379,9 @@ class InicioView(QWidget):
 
         self.combo_audio_fmt.currentIndexChanged.connect(self._refresh_audio_bitrate_options)
         self.combo_audio_fmt.currentIndexChanged.connect(self._update_size_estimate)
+        self.combo_audio_fmt.currentIndexChanged.connect(self._refresh_audio_rows_if_visible)
         self.combo_audio_br.currentIndexChanged.connect(self._update_size_estimate)
+        self.combo_audio_br.currentIndexChanged.connect(self._refresh_audio_rows_if_visible)
         self._refresh_audio_bitrate_options()
 
         scroll_layout.addWidget(self.format_card)
@@ -769,11 +771,37 @@ class InicioView(QWidget):
             "Abre Chrome, Brave, Edge o Firefox al menos una vez para que la app pueda vincular tu sesión."
         )
 
+    def _resolve_audio_output_spec(self) -> tuple[str, int]:
+        """Devuelve (formato_salida, bitrate_kbps) efectivo para descargas de audio/MP3."""
+        preset = self.download_config.get_audio_preset()
+        if preset is not None and preset.extension.lower() not in ("mp3", "m4a", "wav"):
+            target_fmt = preset.extension.lower()
+            raw_preset_br = preset.bitrate
+            target_br = int(raw_preset_br.replace("k", "")) if raw_preset_br else 320
+            return target_fmt, target_br
+        target_fmt = str(self.combo_audio_fmt.currentData() or "mp3").lower()
+        raw_br = self.combo_audio_br.currentData()
+        target_br = int(raw_br) if raw_br is not None else 320
+        return target_fmt, target_br
+
+    def _refresh_audio_rows_if_visible(self) -> None:
+        """Actualiza las filas de la pestaña Audio cuando cambia el contenedor/bitrate/preset."""
+        if self.current_metadata is not None and self._format_tab == TAB_AUDIO:
+            self._rebuild_quality_options(self.current_metadata)
+
     def _rebuild_quality_options(self, metadata: MediaMetadata) -> None:
         self._clear_format_rows()
         rows: List[FormatTableRow] = []
+        target_audio_fmt, target_audio_br = self._resolve_audio_output_spec()
         if self._format_tab == TAB_AUDIO:
-            rows = [FormatTableRow(af=af) for af in metadata.audio_formats]
+            rows = [
+                FormatTableRow(
+                    af=af,
+                    target_audio_format=target_audio_fmt,
+                    target_audio_bitrate=target_audio_br,
+                )
+                for af in metadata.audio_formats
+            ]
         else:
             options = list(metadata.video_quality_options)
             if not options and metadata.video_formats:
@@ -783,7 +811,14 @@ class InicioView(QWidget):
                 chosen = best[:1] or options[:1]
                 rows = [FormatTableRow(vqo=o, is_recommended=True) for o in chosen]
                 if metadata.audio_formats:
-                    rows.append(FormatTableRow(af=metadata.audio_formats[0]))
+                    rows.append(
+                        FormatTableRow(
+                            af=metadata.audio_formats[0],
+                            is_recommended=True,
+                            target_audio_format="mp3",
+                            target_audio_bitrate=320,
+                        )
+                    )
             else:
                 for idx, o in enumerate(options):
                     is_rec = idx == 0 and o.is_best_quality
@@ -795,7 +830,10 @@ class InicioView(QWidget):
                 self.quality_button_group.addButton(row.radio)
             else:
                 self._audio_rows.append(row)
-                self.audio_button_group.addButton(row.radio)
+                if self._format_tab == TAB_RECOMMENDED:
+                    self.quality_button_group.addButton(row.radio)
+                else:
+                    self.audio_button_group.addButton(row.radio)
 
             self.quality_layout.addWidget(row)
 
@@ -980,6 +1018,7 @@ class InicioView(QWidget):
             finally:
                 self._syncing_audio_controls = False
             self._update_size_estimate()
+        self._refresh_audio_rows_if_visible()
 
     def _refresh_audio_bitrate_options(self) -> None:
         current = self.combo_audio_fmt.currentData()
@@ -1007,7 +1046,10 @@ class InicioView(QWidget):
 
         size_bytes = None
         context = ""
-        if self.selected_type == DownloadType.VIDEO:
+        selected_audio_row = next((r for r in self._audio_rows if r.radio.isChecked()), None)
+        if self.selected_type == DownloadType.VIDEO and not (
+            self._format_tab == TAB_RECOMMENDED and selected_audio_row is not None
+        ):
             vqo = self._selected_quality_option()
             if vqo is not None:
                 size_bytes = vqo.estimated_size_bytes
@@ -1016,10 +1058,19 @@ class InicioView(QWidget):
         else:
             audio_formats = self.current_metadata.audio_formats
             if audio_formats:
-                af = audio_formats[0]
+                af = (
+                    selected_audio_row.af
+                    if selected_audio_row is not None and selected_audio_row.af is not None
+                    else audio_formats[0]
+                )
                 size_bytes = af.filesize_bytes
-                target_fmt = str(self.combo_audio_fmt.currentData() or "").upper()
-                bitrate = self.combo_audio_br.currentData()
+                if selected_audio_row is not None and selected_audio_row.target_audio_format:
+                    target_fmt = selected_audio_row.target_audio_format.upper()
+                    bitrate: Optional[int] = selected_audio_row.target_audio_bitrate
+                else:
+                    resolved_fmt, resolved_br = self._resolve_audio_output_spec()
+                    target_fmt = resolved_fmt.upper()
+                    bitrate = resolved_br
                 context = f"{target_fmt}" + (f" · {bitrate} kbps" if bitrate else "")
                 summary_parts.append(target_fmt)
                 if bitrate:
@@ -1080,9 +1131,14 @@ class InicioView(QWidget):
         else:
             assert row.af is not None
             af = row.af
-            bitrate = max(64, int(round(float(af.bitrate_kbps)))) if af.bitrate_kbps else 128
-            fmt_id = f"audio_{af.format_id}_{af.extension}_{bitrate}"
-            filename = f"{title} - {bitrate} kbps.{af.extension}"
+            row.radio.setChecked(True)
+            if row.target_audio_format:
+                target_fmt = row.target_audio_format.lower()
+                target_br = row.target_audio_bitrate or 320
+            else:
+                target_fmt, target_br = self._resolve_audio_output_spec()
+            fmt_id = f"audio_{af.format_id}_{target_fmt}_{target_br}"
+            filename = f"{title}.{target_fmt}"
 
         dest_path = os.path.join(dest_dir, filename)
         self.download_requested.emit(self.current_metadata, fmt_id, dest_path)
@@ -1107,7 +1163,10 @@ class InicioView(QWidget):
 
         title = self._get_clean_base_title()
 
-        if self.selected_type == DownloadType.VIDEO:
+        selected_audio_row = next((r for r in self._audio_rows if r.radio.isChecked()), None)
+        if self.selected_type == DownloadType.VIDEO and not (
+            self._format_tab == TAB_RECOMMENDED and selected_audio_row is not None
+        ):
             vqo = self._selected_quality_option()
             if vqo is None:
                 self.lbl_selection_summary.setText(self.TEXT_NO_VIDEO_QUALITIES)
@@ -1115,16 +1174,16 @@ class InicioView(QWidget):
             fmt_id, filename = self._build_video_request(vqo)
             filename = filename.format(title=title)
         else:
-            preset = self.download_config.get_audio_preset()
-            if preset is not None and preset.extension.lower() not in ("mp3", "m4a", "wav"):
-                target_fmt = preset.extension.lower()
-                raw_preset_br = preset.bitrate
-                target_br = int(raw_preset_br.replace("k", "")) if raw_preset_br else 320
+            if selected_audio_row is not None and selected_audio_row.target_audio_format:
+                target_fmt = selected_audio_row.target_audio_format.lower()
+                target_br = selected_audio_row.target_audio_bitrate or 320
             else:
-                target_fmt = str(self.combo_audio_fmt.currentData() or "mp3")
-                raw_br = self.combo_audio_br.currentData()
-                target_br = int(raw_br) if raw_br is not None else 192
-            best_af = self.current_metadata.audio_formats[0] if self.current_metadata.audio_formats else None
+                target_fmt, target_br = self._resolve_audio_output_spec()
+            best_af = (
+                selected_audio_row.af
+                if selected_audio_row is not None and selected_audio_row.af is not None
+                else (self.current_metadata.audio_formats[0] if self.current_metadata.audio_formats else None)
+            )
             af_id = best_af.format_id if best_af else "best_audio"
             fmt_id = f"audio_{af_id}_{target_fmt}_{target_br}"
             filename = f"{title}.{target_fmt}"

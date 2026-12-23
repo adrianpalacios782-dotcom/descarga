@@ -2,6 +2,12 @@
 
 Todos los cambios notables realizados en este proyecto se documentan en este archivo.
 
+## [1.5.7] - 2026-12-23
+
+### Corregido
+- **Descarga de MP3 en 1 clic desde Audio y Recomendado:** la pestaña de audio ahora muestra `♪ Audio (MP3)` y las filas de audio reflejan el formato de salida real (`MP3 · 320 kbps` por defecto, o M4A/WAV/FLAC/OPUS según selección). Pulsar el botón **Descargar** en cualquier fila de audio o seleccionar la fila MP3 en **Recomendado** y pulsar **Iniciar descarga** ahora descarga `.mp3` en lugar de usar la extensión cruda de YouTube (`.webm`/`.m4a`).
+- **Protección ante contenedores fuente no válidos en audio:** `YtDlpDownloadEngine._download_audio()` valida el formato de salida contra `("mp3", "m4a", "wav", "flac", "opus")` y convierte automáticamente orígenes como `webm` a `mp3`, evitando fallos de contenedor en FFmpeg.
+
 ## [1.5.6] - 2026-12-23
 
 ### Corregido

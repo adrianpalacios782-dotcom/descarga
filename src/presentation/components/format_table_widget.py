@@ -86,6 +86,8 @@ class FormatTableRow(QFrame):
         vqo: Optional[VideoQualityOption] = None,
         af: Optional[AudioFormat] = None,
         is_recommended: bool = False,
+        target_audio_format: Optional[str] = None,
+        target_audio_bitrate: Optional[int] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -94,6 +96,8 @@ class FormatTableRow(QFrame):
         self.vqo = vqo
         self.af = af
         self.is_recommended = is_recommended
+        self.target_audio_format = (target_audio_format or "").lower() or None
+        self.target_audio_bitrate = target_audio_bitrate
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumHeight(48)
 
@@ -122,14 +126,31 @@ class FormatTableRow(QFrame):
             tech_info = vqo.get_technical_info()
         else:
             assert af is not None
-            br = int(round(float(af.bitrate_kbps))) if af.bitrate_kbps else 0
-            q_text = f"{br} kbps" if br else "Audio nativo"
-            badge_text = "HQ" if br and br >= 192 else ""
-            format_text = af.extension.upper()
+            out_fmt = (self.target_audio_format or af.extension or "mp3").upper()
+            br = (
+                self.target_audio_bitrate
+                if self.target_audio_bitrate
+                else (int(round(float(af.bitrate_kbps))) if af.bitrate_kbps else 0)
+            )
+            if out_fmt == "WAV":
+                q_text = "Sin compresión"
+                badge_text = "HQ"
+            elif out_fmt == "FLAC":
+                q_text = "Lossless"
+                badge_text = "HQ"
+            else:
+                q_text = f"{br} kbps" if br else f"Audio {out_fmt}"
+                badge_text = "HQ" if br and br >= 192 else ""
+            format_text = out_fmt
             size_human = format_size_bytes(af.filesize_bytes) if af.filesize_bytes else ""
-            codec_text = (af.audio_codec or af.extension).split(".")[0].upper()
+            if self.target_audio_format:
+                codec_map = {"MP3": "MP3", "M4A": "AAC", "WAV": "PCM", "FLAC": "FLAC", "OPUS": "OPUS"}
+                codec_text = codec_map.get(out_fmt, out_fmt)
+                tech_info = f"Solo Audio · {out_fmt}"
+            else:
+                codec_text = (af.audio_codec or af.extension).split(".")[0].upper()
+                tech_info = f"Audio nativo · {af.extension.upper()}"
             fps_text = "—"
-            tech_info = f"Audio nativo · {af.extension.upper()}"
 
         self.lbl_quality = QLabel(q_text)
         self.lbl_quality.setObjectName("QualityTitle")
