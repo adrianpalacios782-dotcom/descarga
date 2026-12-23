@@ -6,16 +6,16 @@
 
 ### Gestor Profesional y Universal de Descargas Multimedia para Windows
 
-[![Version](https://img.shields.io/badge/version-1.5.4-blue.svg?style=flat-square)](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.4)
+[![Version](https://img.shields.io/badge/version-1.5.5-blue.svg?style=flat-square)](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.5)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg?style=flat-square)](https://www.python.org/)
 [![GUI](https://img.shields.io/badge/Qt6-PySide6-41CD52.svg?style=flat-square)](https://pyside.org/)
 [![Architecture](https://img.shields.io/badge/Clean%20Architecture-Hexagonal%20%2B%20DDD-orange.svg?style=flat-square)]()
 [![Type Checking](https://img.shields.io/badge/mypy-strict%20100%25-brightgreen.svg?style=flat-square)]()
-[![Tests](https://img.shields.io/badge/tests-passed%20(100%25)-brightgreen.svg?style=flat-square)]()
+[![Tests](https://img.shields.io/badge/tests-816%20passed%20(100%25)-brightgreen.svg?style=flat-square)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 
 *Aplicación de escritorio nativa, moderna e independiente diseñada para el análisis, descarga acelerada, recorte de segmentos, conversión y organización de contenido multimedia desde más de 15 plataformas web y cualquier sitio público con vídeo o audio.*
-[ Descargar v1.5.4](#-descargar-para-windows) • [ Novedades v1.5.4](#-novedades-en-la-versión-154) • [ Plataformas](#-plataformas-soportadas) • [ Características](#-características-principales) • [ Calidades](#-desbloquear-todas-las-calidades-720p-1080p-4k-60-fps) • [ Seguridad](#-seguridad-y-resiliencia) • [ Desarrollo](#-desarrollo-y-pruebas)
+[ Descargar v1.5.5](#-descargar-para-windows) • [ Novedades v1.5.5](#-novedades-en-la-versión-155) • [ Plataformas](#-plataformas-soportadas) • [ Características](#-características-principales) • [ Calidades](#-desbloquear-todas-las-calidades-720p-1080p-4k-60-fps) • [ Seguridad](#-seguridad-y-resiliencia) • [ Desarrollo](#-desarrollo-y-pruebas)
 
 </div>
 
@@ -23,12 +23,14 @@
 
 ##  Descargar para Windows
 
-###  [Descargar osvaldoDownloaderPro v1.5.4 (Instalador Oficial)](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.4)
+###  [Descargar osvaldoDownloaderPro v1.5.5 (Instalador Oficial)](https://github.com/adrianpalacios782-dotcom/descarga/releases/download/v1.5.5/osvaldoDownloaderPro-1.5.5-Setup.exe)
 
-En la sección **Assets** del lanzamiento oficial de GitHub encontrarás el instalador listo para usar:
+En la sección **Assets** de la [release oficial v1.5.5](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.5) encontrarás:
 
-> **`osvaldoDownloaderPro-1.5.4-Setup.exe`** (~114 MB)  
-> *Incluye el ejecutable completo, nuevo icono vectorial HD, motor yt-dlp integrado, FFmpeg nativo y todas las dependencias.*
+> - **`osvaldoDownloaderPro-1.5.5-Setup.exe`** (~181 MB) — Instalador oficial para Windows.
+> - **`osvaldoDownloaderPro-1.5.5-portable.zip`** (~256 MB) — Versión portable sin instalación.
+>
+> *Incluyen el ejecutable completo, motor `yt-dlp` + solver local `yt_dlp_ejs`, runtime JS embebido (`deno.exe`), FFmpeg nativo y todas las dependencias.*
 
 ```
 Sumas de verificación criptográficas (SHA-256):
@@ -36,7 +38,7 @@ Consulte SHA256SUMS.txt en la página de releases para verificar la integridad d
 ```
 
 ###  Instalación Rápida
-1. Descarga **`osvaldoDownloaderPro-1.5.4-Setup.exe`** desde [GitHub Releases](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.4).
+1. Descarga **`osvaldoDownloaderPro-1.5.5-Setup.exe`** desde [GitHub Releases v1.5.5](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.5).
 2. Ejecuta el archivo instalador (no requiere privilegios de administrador para la instalación por usuario).
 3. Sigue el asistente de instalación y abre **osvaldoDownloaderPro** desde el Menú Inicio o acceso directo de escritorio.
 
@@ -44,7 +46,7 @@ Consulte SHA256SUMS.txt en la página de releases para verificar la integridad d
 - **Sistema Operativo:** Windows 10 x64 (versión 1809+) o Windows 11 x64.
 - **Arquitectura:** x86_64 (64 bits).
 - **Sin requisitos adicionales:**
-  - ✅ **No requiere Python instalado.**
+  - ✅ **No requiere Python ni Node.js instalados** (`deno.exe` y `yt_dlp_ejs` incluidos).
   - ✅ **No requiere instalar FFmpeg por separado** (incluido y verificado automáticamente).
   - ✅ **No requiere .NET Runtime externo.**
 
@@ -53,53 +55,34 @@ Consulte SHA256SUMS.txt en la página de releases para verificar la integridad d
 
 ---
 
-##  Novedades en la Versión 1.5.4
+##  Novedades en la Versión 1.5.5
 
-- **Publicación automatizada en GitHub Actions:** nuevo workflow `release.yml` (y `ci.yml` como gate de calidad) que compila el instalador en `windows-latest`, **verifica que existan los dos assets obligatorios** (`Setup.exe` y `SHA256SUMS.txt`) y publica la release comprobando por API que los assets quedaron disponibles. Una release ya no puede quedar vacía.
-- **Nuevos clientes de YouTube:** se integran los clientes `ios` y `tv_simply` (el player embebido de TV). Además, los `player_client` obsoletos se descartan antes de llamar a yt-dlp, así que ya no se gasta una request con un cliente inexistente.
-- **PO Token y Visitor Data operativos:** ambas credenciales de sesión de YouTube se inyectan donde yt-dlp realmente las lee, dejando de ser opciones sin efecto.
-- **TikTok recupera las opciones de yt-dlp:** el adaptador deja de reconstruir el bloque de opciones desde cero y conserva `remote_components` (solver EJS), `js_runtimes` (Node/Deno) y `ffmpeg_location`.
-- **Las cookies rápidas ya no borran el navegador:** cargar un `cookies.txt` desde Inicio ya no vacía el navegador de cookies global en el motor ni en los 7 adaptadores durante la sesión.
-- **Documentación:** `docs/SIGNING.md` (firma Authenticode: certificado real y autofirmado de pruebas), `docs/CLEANUP.md` (respaldo y limpieza de carpetas y repos externos) y `LOCAL-SETUP.md` con el flujo de release en CI.
-
-##  Novedades en la Versión 1.5.3
-
-- **Desbloqueo Rápido de Calidades con `cookies.txt`:** Nuevo botón **"Cargar archivo cookies.txt para desbloquear calidades (1080p, 4K)"** en la pantalla de Inicio. Seleccionas el archivo y la app re-analiza la URL al instante, sin pasar por Configuración.
-- **Aviso de Bloqueo del Navegador:** Si en Windows no se pueden leer las cookies del navegador (Chrome/Edge abiertos bloquean su base de datos de cookies), la app lo detecta, lo explica con un mensaje claro y ofrece cargar un `cookies.txt` como alternativa.
-- **Cookies en TikTok:** El adaptador de TikTok ahora envía las cookies del navegador o del archivo `cookies.txt`, además de los encabezados `Referer`/`Origin`, para reducir bloqueos y devolver todas las calidades.
-- **Tema Claro Corregido:** `QPlainTextEdit` y `QTextEdit` ya respetan la paleta del tema (antes mostraban fondo oscuro en modo claro).
-
-##  Novedades en la Versión 1.5.2
-
-- **Optimización de formatos YouTube (Anti-Bot / SABR / EJS):** integración nativa de Node.js y ejecutor JavaScript EJS (`yt-dlp-ejs>=0.8.0`) con `remote_components = ["ejs:github"]` para solventar los retos antibot y de firma `n-challenge` de YouTube a velocidad nativa.
-- **Inyección automática de FFmpeg** (`ffmpeg_location`) para combinar pistas DASH (1080p, 1440p, 4K) y audio.
-- **Guía de cookies:** nueva documentación en `docs/COOKIES.md` con el método seguro de exportación mediante *Get cookies.txt LOCALLY*.
-
-##  Novedades en la Versión 1.5.1
-
-- **Cierre Ordenado de la Cola de Descargas:** El cierre de la aplicación ahora detiene y libera de forma limpia las descargas activas y en cola (`DownloadQueueManager.shutdown`), evitando que el proceso quede bloqueado esperando a los hilos del `QThreadPool` al salir.
-- **Carga de Miniaturas Más Robusta:** El cargador de miniaturas rastrea sus hilos de trabajo y los libera en el cierre, eliminando hilos de red residuales que podían provocar un fallo nativo al terminar el proceso.
-- **Suite de Pruebas Hermética:** Configuración global de pruebas (`tests/conftest.py`) que garantiza una ejecución reproducible en un clon limpio: crea el directorio temporal requerido, comparte una única `QApplication` de sesión y neutraliza la red, eliminando los errores de arranque y los fallos al finalizar el intérprete.
-- **Calidad:** `ruff` y `mypy --strict` sin errores sobre 110 módulos fuente; 675 pruebas automatizadas en verde.
-
-##  Novedades en la Versión 1.5.0 (anterior)
-
-- **Detección Automática de Navegadores & Fallback de Sesión:** Detección en caliente de navegadores del sistema (**Google Chrome, Microsoft Edge, Mozilla Firefox y Brave**) para rescatar descargas bloqueadas por detección de bots (*"Sign in to confirm you're not a bot"*) o restricciones de edad sin necesidad de configurar archivos manuales.
--  **Clasificador Inteligente de Errores (`ErrorClassifierService`):** Diagnóstico automático y traducción de fallos técnicos de `yt-dlp`/red/FFmpeg a explicaciones claras en español con sugerencias prácticas directas en la interfaz.
--  **Extractor Inteligente de URLs (`extract_clean_url`):** Extracción precisa de URLs desde textos sucios, enlaces pegados desde chats con paréntesis `(...)`, corchetes `[...]` o comillas, además de limpieza automática de parámetros sobrantes de playlists.
--  **Hook de Estado de Postprocesamiento en Tiempo Real:** Indicador visual de estado continuo durante la multiplexación de video/audio, conversión a MP3 y extracción de subtítulos.
+- **Solución definitiva para YouTube (video y MP3) en equipos de clientes:** el instalador y el ZIP portable ahora incluyen **`deno.exe`** (runtime JS embebido) y **`yt_dlp_ejs`** (solver local), además del cliente **`android_vr`** en el fallback nativo para evitar el error *"solo recursos auxiliares"* en equipos sin Node.js.
+- **Recuperación automática ante cookies bloqueadas en descargas:** si Chrome o Edge están abiertos y Windows bloquea su base de cookies durante la descarga de video, MP3 o análisis de playlists, la app reintenta automáticamente sin cookies del navegador en lugar de fallar.
+- **Audio MP3 / FLAC / OPUS corregido:** arreglada la descarga en lote en modo *"Solo Audio (MP3)"* (ahora genera `.mp3` con `AudioPreset.MP3_320K`), soporte de `flac`/`opus` en `extract_audio_sync`, preservación de metadatos ID3 si falla la carátula y aceptación del binario fallback de `imageio-ffmpeg`.
+- **Vinculación automática de sesión y Capa 1/Capa 2 de YouTube:** detección de perfil activo de Chrome/Brave/Edge/Firefox con indicador de estado de sesión en la UI y fallback nativo multi-cliente (`web_embedded`, `ios`, `android_vr`, `android`, `web`).
+- **Calidad y limpieza:** `ruff` y `mypy --strict` con 0 errores en 113 módulos fuente, **816 pruebas automatizadas** en verde y eliminación de código muerto.
 
 <details>
-<summary><b> Ver Novedades Anteriores (v1.4.0)</b></summary>
+<summary><b> Ver Novedades Anteriores (v1.4.0 – v1.5.4)</b></summary>
 
--  **Recorte de Tiempo en Vivo y Descarga por Segmentos (Lossless Time-Clipper):** Descarga únicamente el intervalo deseado (ej. 01:25 - 03:40) sin transferir archivos completos de horas o gigabytes. Incorpora entradas numéricas sincronizadas, control deslizante dual interactivo (`DualRangeSlider`), presets rápidos (`Primer minuto`, `Últimos 30s`, `Clip de 1 min`, `Restablecer todo`), duración calculada en tiempo real y validación visual instantánea.
--  **Aceleración yt-dlp `--download-sections` y Precisión de Keyframes FFmpeg:** Cortes limpios sin desincronización de audio y video con `force_keyframes_at_cuts`.
-- **Soporte Universal de Plataformas (15+ Plataformas y Modo Genérico Seguro):** Analiza y descarga desde YouTube, TikTok, Instagram, Facebook, Twitch, Kick, Twitter/X, Reddit, Vimeo, SoundCloud, Pinterest, Dailymotion, Bilibili, Bluesky, Threads y cualquier sitio web público con protección Anti-SSRF.
--  **Sincronización Total de Temas Visuales:** Compatibilidad reactiva con los temas *Oscuro Multimedia*, *Oscuro OLED* y *Claro Moderno* mediante `get_current_palette()`.
--  **Aceleración Concurrente DASH/HLS:** Configuración de 1 a 8 fragmentos simultáneos (`concurrent_fragments`) para descargas a máxima velocidad.
--  **Arrastrar y Soltar Global (Drag & Drop):** Arrastra enlaces o texto con URLs directamente sobre cualquier parte de la ventana para iniciar el análisis automático.
--  **Actualizador Dinámico del Motor yt-dlp:** Actualiza el motor de extracción en caliente desde la vista de Configuración o Acerca de, con verificación de integridad criptográfica SHA-256.
--  **Monitor de Actividad Lateral (Studio Desktop):** Panel lateral con métricas de ancho de banda, descargas activas, cola pendiente y velocidad en tiempo real.
+### Versión 1.5.4
+- Publicación automatizada en GitHub Actions (`ci.yml` y `release.yml`), clientes `ios`/`tv_simply`, PO Token/Visitor Data operativos y documentación de firma (`docs/SIGNING.md`).
+
+### Versión 1.5.3
+- Botón rápido de `cookies.txt`, aviso de bloqueo del navegador en Windows, cookies en TikTok y corrección del tema claro.
+
+### Versión 1.5.2
+- Integración de solver JavaScript EJS (`yt-dlp-ejs`), inyección automática de FFmpeg y guía `docs/COOKIES.md`.
+
+### Versión 1.5.1
+- Cierre ordenado de la cola de descargas (`DownloadQueueManager.shutdown`), liberación limpia de hilos de miniaturas y suite de pruebas hermética.
+
+### Versión 1.5.0
+- Detección automática de navegadores, `ErrorClassifierService`, `extract_clean_url` y hooks de estado de postprocesamiento.
+
+### Versión 1.4.0
+- Recorte de tiempo en vivo (Lossless Time-Clipper), soporte de 15+ plataformas, sincronización de temas (Oscuro/OLED/Claro), fragmentos concurrentes DASH/HLS, Drag & Drop global y actualizador dinámico de `yt-dlp`.
 
 </details>
 
@@ -219,7 +202,7 @@ python src/main.py
 
 ###  Ejecución de Pruebas Automatizadas
 
-El proyecto cuenta con **675 pruebas automatizadas** que cubren el 100% de los casos de uso, entidades de dominio, adaptadores de infraestructura y componentes visuales:
+El proyecto cuenta con **816 pruebas automatizadas** que cubren los casos de uso, entidades de dominio, adaptadores de infraestructura y componentes visuales:
 
 ```powershell
 # Ejecutar la suite completa de pruebas
@@ -241,13 +224,13 @@ powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1 -SkipSigning
 ```
 
 El artefacto resultante se genera en:
-- `installer/osvaldoDownloaderPro-1.5.4-Setup.exe`
+- `installer/osvaldoDownloaderPro-1.5.5-Setup.exe`
 - `dist/SHA256SUMS.txt`
 
 La publicación también se puede automatizar por completo con GitHub Actions:
 ```powershell
-git tag v1.5.4
-git push origin v1.5.4     # dispara .github/workflows/release.yml
+git tag v1.5.5
+git push origin v1.5.5     # dispara .github/workflows/release.yml
 ```
 El workflow **no publica** si ruff, mypy o pytest fallan, si la versión del tag
 no coincide con `src/__init__.py`, o si falta cualquiera de los dos assets.
