@@ -120,21 +120,25 @@ class MainViewModel(QObject):
         """
         if "cookies_browser" in settings:
             browser = settings.get("cookies_browser")
-            if hasattr(self.download_engine, "set_cookies_from_browser"):
-                self.download_engine.set_cookies_from_browser(browser)
-            if hasattr(self.platform_adapter, "set_cookies_from_browser"):
-                self.platform_adapter.set_cookies_from_browser(browser)
+            set_engine_browser = getattr(self.download_engine, "set_cookies_from_browser", None)
+            if callable(set_engine_browser):
+                set_engine_browser(browser)
+            set_adapter_browser = getattr(self.platform_adapter, "set_cookies_from_browser", None)
+            if callable(set_adapter_browser):
+                set_adapter_browser(browser)
 
         if "cookies_file" in settings:
             cookies_file = settings.get("cookies_file")
-            if hasattr(self.download_engine, "set_cookie_file"):
-                self.download_engine.set_cookie_file(cookies_file)
+            set_engine_file = getattr(self.download_engine, "set_cookie_file", None)
+            if callable(set_engine_file):
+                set_engine_file(cookies_file)
             self._apply_cookie_file_to_adapters(cookies_file, scope_url)
 
         speed_limit = settings.get("speed_limit")
-        if speed_limit is not None and hasattr(self.download_engine, "set_rate_limit"):
+        set_rate_limit = getattr(self.download_engine, "set_rate_limit", None)
+        if speed_limit is not None and callable(set_rate_limit):
             limit_bytes = self._parse_speed_limit(str(speed_limit))
-            self.download_engine.set_rate_limit(limit_bytes)
+            set_rate_limit(limit_bytes)
 
         max_concurrent = settings.get("max_concurrent_downloads")
         if max_concurrent is not None and self.download_queue is not None:
@@ -144,9 +148,10 @@ class MainViewModel(QObject):
                 pass
 
         concurrent_fragments = settings.get("concurrent_fragments")
-        if concurrent_fragments is not None and hasattr(self.download_engine, "set_concurrent_fragments"):
+        set_fragments = getattr(self.download_engine, "set_concurrent_fragments", None)
+        if concurrent_fragments is not None and callable(set_fragments):
             try:
-                self.download_engine.set_concurrent_fragments(int(concurrent_fragments))
+                set_fragments(int(concurrent_fragments))
             except (ValueError, TypeError):
                 pass
 
@@ -181,8 +186,9 @@ class MainViewModel(QObject):
                 except Exception as exc:  # noqa: BLE001 - degradacion segura
                     logger.debug("No se pudo acotar el alcance del archivo de cookies: %s", exc)
 
-        if hasattr(adapter, "set_cookie_file"):
-            adapter.set_cookie_file(cookies_file)
+        set_cookie_file = getattr(adapter, "set_cookie_file", None)
+        if callable(set_cookie_file):
+            set_cookie_file(cookies_file)
 
     @staticmethod
     def _parse_speed_limit(val: str) -> Optional[int]:

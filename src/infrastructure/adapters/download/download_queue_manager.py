@@ -117,9 +117,9 @@ def purge_temporary_files(destination_path: str) -> list[str]:
 class RunnablePool(Protocol):
     """Contrato minimo del pool de ejecucion (QThreadPool lo satisface)."""
 
-    def start(self, runnable: QRunnable) -> None: ...
+    def start(self, runnable: QRunnable, /) -> None: ...
 
-    def setMaxThreadCount(self, threads: int) -> None: ...  # noqa: N802
+    def setMaxThreadCount(self, threads: int, /) -> None: ...  # noqa: N802
 
 
 class DownloadTaskRunnable(QRunnable):

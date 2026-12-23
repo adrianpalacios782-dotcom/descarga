@@ -157,7 +157,7 @@ DEFAULT_PLAYER_SKIP: List[str] = []
 # Cache perezoso de los player_client soportados por la version de yt-dlp
 # instalada. Permite descartar nombres obsoletos ANTES de gastar una request
 # de red.
-_SUPPORTED_CLIENTS: Optional[Set[str]] = None
+_supported_clients: Optional[Set[str]] = None
 
 
 def get_supported_player_clients() -> Optional[Set[str]]:
@@ -166,15 +166,15 @@ def get_supported_player_clients() -> Optional[Set[str]]:
     Devuelve None si no se puede determinar (import fallido), en cuyo caso no se
     filtra nada y se comporta como antes.
     """
-    global _SUPPORTED_CLIENTS
-    if _SUPPORTED_CLIENTS is None:
+    global _supported_clients
+    if _supported_clients is None:
         try:
             from yt_dlp.extractor.youtube._base import INNERTUBE_CLIENTS
-            _SUPPORTED_CLIENTS = {c for c in INNERTUBE_CLIENTS if not c.startswith("_")}
+            _supported_clients = {c for c in INNERTUBE_CLIENTS if not c.startswith("_")}
         except Exception:  # noqa: BLE001 - degradacion segura: no filtrar
             logger.debug("No se pudo obtener la lista de player_client de yt-dlp; no se filtrara.")
             return None
-    return _SUPPORTED_CLIENTS or None
+    return _supported_clients or None
 
 
 def resolve_player_clients(clients: Optional[Sequence[str]]) -> List[str]:

@@ -63,7 +63,7 @@ class TikTokAdapter(BasePlatformAdapter):
 
             try:
                 opts = self._build_ydl_opts()
-                with yt_dlp.YoutubeDL(opts) as ydl:
+                with yt_dlp.YoutubeDL(cast(Any, opts)) as ydl:
                     info = ydl.extract_info(url.value, download=False)
                     if not info:
                         last_error = "Respuesta vacía de TikTok"

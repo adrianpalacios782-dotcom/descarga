@@ -1,6 +1,6 @@
 import logging
 from threading import Lock
-from typing import Callable, Dict, List, Type, TypeVar
+from typing import Any, Callable, Dict, List, Type, TypeVar
 
 from src.domain.events.domain_events import DomainEvent
 
@@ -14,7 +14,7 @@ class InProcessEventBus:
     """Bus de eventos en memoria thread-safe para publicar y suscribirse a eventos de dominio."""
 
     def __init__(self) -> None:
-        self._subscribers: Dict[Type[DomainEvent], List[Callable[[DomainEvent], None]]] = {}
+        self._subscribers: Dict[Type[DomainEvent], List[Callable[[Any], None]]] = {}
         self._lock = Lock()
 
     def subscribe(self, event_type: Type[E], handler: EventHandler[E]) -> None:
@@ -23,7 +23,7 @@ class InProcessEventBus:
             if event_type not in self._subscribers:
                 self._subscribers[event_type] = []
             if handler not in self._subscribers[event_type]:
-                self._subscribers[event_type].append(handler) # type: ignore[arg-type]
+                self._subscribers[event_type].append(handler)
 
     def unsubscribe(self, event_type: Type[E], handler: EventHandler[E]) -> None:
         """Remueve un manejador previamente registrado."""
@@ -34,7 +34,7 @@ class InProcessEventBus:
     def publish(self, event: DomainEvent) -> None:
         """Publica un evento a todos los manejadores suscritos de forma segura."""
         event_type = type(event)
-        handlers_to_call: List[Callable[[DomainEvent], None]] = []
+        handlers_to_call: List[Callable[[Any], None]] = []
 
         with self._lock:
             if event_type in self._subscribers:

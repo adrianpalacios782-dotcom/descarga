@@ -212,8 +212,7 @@ class MainWindow(QMainWindow):
             return
         event.acceptProposedAction()
         if len(urls) == 1:
-            self.sidebar.button_group.button(0).setChecked(True)
-            self.stacked.setCurrentIndex(0)
+            self._select_nav(0)
             self.inicio_view.set_url(urls[0])
             self.inicio_view._on_analyze_clicked()
         else:
@@ -290,12 +289,8 @@ class MainWindow(QMainWindow):
 
         # ViewModel -> DescargasView
         self.view_model.download_created.connect(self.descargas_view.add_task)
-        self.view_model.download_queued.connect(
-            lambda task_id: self.descargas_view.set_state(task_id, "QUEUED")
-        )
-        self.view_model.download_started.connect(
-            lambda task_id: self.descargas_view.set_state(task_id, "DOWNLOADING")
-        )
+        self.view_model.download_queued.connect(self._on_download_queued)
+        self.view_model.download_started.connect(self._on_download_started)
         self.view_model.download_progress.connect(self.descargas_view.update_progress)
         self.view_model.download_state_changed.connect(self.descargas_view.set_state)
         self.view_model.download_quality_warning.connect(
@@ -317,7 +312,6 @@ class MainWindow(QMainWindow):
 
         # ConfiguracionView -> ViewModel / InicioView
         self.configuracion_view.settings_saved.connect(self._on_settings_saved)
-        self.inicio_view.batch_requested.connect(self._open_batch_download_dialog)
         self.inicio_view.batch_requested_with_urls.connect(self._open_batch_download_dialog)
 
         # HistorialView -> acciones interactivas
@@ -463,7 +457,6 @@ class MainWindow(QMainWindow):
         """El instalador verificado ya fue lanzado: cerrar esta aplicación."""
         logger.info("Actualización: cerrando la aplicación para completar la instalación.")
         self.close()
-        from PySide6.QtWidgets import QApplication
         app = QApplication.instance()
         if app is not None:
             app.quit()
@@ -480,10 +473,27 @@ class MainWindow(QMainWindow):
                 "Puedes seguir usando la versión actual.",
             )
 
+    def _on_download_queued(self, task_id: str) -> None:
+        self.descargas_view.set_state(task_id, "QUEUED")
+
+    def _on_download_started(self, task_id: str) -> None:
+        self.descargas_view.set_state(task_id, "DOWNLOADING")
+
+    def _select_nav(self, index: int) -> None:
+        """Cambia la sección activa en el sidebar y en el stack de vistas."""
+        btn = self.sidebar.button_group.button(index)
+        if btn is not None:
+            btn.setChecked(True)
+        self.stacked.setCurrentIndex(index)
+
     def _on_download_requested(self, media: MediaMetadata, format_id: str, dest_path: str) -> None:
         sub_cfg = self.inicio_view.preview_card.get_subtitle_config()
         time_range = self.inicio_view.get_time_range()
-        audio_preset = self.inicio_view.download_config.get_audio_preset()
+        audio_preset = (
+            self.inicio_view.download_config.get_audio_preset()
+            if format_id.startswith("audio_")
+            else None
+        )
         embed_thumb = self.inicio_view.download_config.get_embed_thumbnail()
         self.view_model.create_and_start_download(
             media,
@@ -494,8 +504,7 @@ class MainWindow(QMainWindow):
             audio_preset=audio_preset,
             embed_thumbnail=embed_thumb,
         )
-        self.sidebar.button_group.button(1).setChecked(True)
-        self.stacked.setCurrentIndex(1)
+        self._select_nav(1)
 
     def _open_playlist_dialog(self, playlist: Any) -> None:
         """Abre el diálogo modal de descarga de lista de reproducción / álbum."""
@@ -512,14 +521,13 @@ class MainWindow(QMainWindow):
         default_dir = self.inicio_view.download_config.get_destination_directory() or ""
         dlg = BatchDownloadDialog(default_dir=default_dir, parent=self)
         if initial_urls and isinstance(initial_urls, list):
-            dlg.txt_urls.setPlainText("\n".join(initial_urls))
+            dlg.txt_urls.setPlainText("\n".join(str(u) for u in initial_urls))
         dlg.batch_requested.connect(self._on_start_batch_download)
         dlg.exec()
 
     def _on_start_batch_download(self, urls: list[str], quality: str, dest_dir: str) -> None:
         """Cambia a la pestaña de descargas y despacha el procesamiento en lote."""
-        self.sidebar.button_group.button(1).setChecked(True)
-        self.stacked.setCurrentIndex(1)
+        self._select_nav(1)
         self.view_model.process_batch_downloads(urls, quality, dest_dir)
 
     def _on_batch_completed(self, success_count: int, fail_count: int) -> None:
@@ -648,8 +656,7 @@ class MainWindow(QMainWindow):
 
     def _on_redownload_from_history(self, url_str: str) -> None:
         """Carga la URL del historial en Inicio e inicia el análisis."""
-        self.sidebar.button_group.button(0).setChecked(True)
-        self.stacked.setCurrentIndex(0)
+        self._select_nav(0)
         self.inicio_view.url_input.setText(url_str)
         self.inicio_view.analyze_requested.emit(url_str)
 
@@ -676,7 +683,6 @@ class MainWindow(QMainWindow):
     def _quit_application(self) -> None:
         self._is_quitting_from_tray = True
         self.close()
-        from PySide6.QtWidgets import QApplication
         app = QApplication.instance()
         if app is not None:
             app.quit()

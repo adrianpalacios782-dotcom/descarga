@@ -2,6 +2,13 @@
 
 Todos los cambios notables realizados en este proyecto se documentan en este archivo.
 
+## [1.5.6] - 2026-12-23
+
+### Corregido
+- **Conversión de audio M4A / WAV / FLAC / OPUS en FFmpeg:** corregido el error `[ipod] Could not find tag for codec mp3 in stream #0, codec not currently supported in container` causado al elegir M4A/WAV en Inicio mientras el preset profesional seguía en `MP3_320K`. Ahora el selector superior de contenedor/bitrate y el preset profesional se sincronizan bidireccionalmente, `audio_preset` solo se adjunta a descargas de audio y `_download_audio()` garantiza siempre que la extensión del archivo destino coincida con el códec objetivo.
+- **Conexión duplicada de descargas en lote:** eliminada la doble conexión de `inicio_view.batch_requested` en `MainWindow` que podía abrir el diálogo de descargas por lote dos veces.
+- **Tipado estricto y limpieza de diagnósticos (Pyright / Mypy / Ruff):** resueltos todos los errores y warnings de tipado en `src/` (`pyright --warnings src`: 0 errores, `mypy --strict`: 0 errores en 113 archivos, `ruff`: 0 errores), reemplazando lambdas sin tipar por slots/closures tipados y añadiendo pruebas de regresión en `tests/unit/infrastructure/test_audio_format_alignment.py` (818 pruebas en verde).
+
 ## [1.5.5] - 2026-12-23
 
 ### Añadido

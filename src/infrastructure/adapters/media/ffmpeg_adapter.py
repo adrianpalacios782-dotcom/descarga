@@ -4,7 +4,7 @@ import re
 import shutil
 import subprocess
 import threading
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +113,7 @@ class FFmpegProcessAdapter:
 
     # ------------------------------------------------------------------ Sincrónico (hilos del motor)
 
-    def probe_streams(self, file_path: str) -> Dict[str, object]:
+    def probe_streams(self, file_path: str) -> Dict[str, Any]:
         """Inspecciona un archivo multimedia con `ffmpeg -i` y extrae codecs, resolución y duración.
 
         Retorna un dict con las claves: format_name, duration_seconds, video, audio.
@@ -135,7 +135,7 @@ class FFmpegProcessAdapter:
         return self.parse_probe_output(text)
 
     @staticmethod
-    def parse_probe_output(text: str) -> Dict[str, object]:
+    def parse_probe_output(text: str) -> Dict[str, Any]:
         """Parsea la salida de `ffmpeg -i` (stderr) extrayendo contenedor, duración, video y audio."""
         # Unir líneas envueltas por ffmpeg (la resolución puede quedar en una línea continuada)
         joined: List[str] = []
@@ -146,7 +146,7 @@ class FFmpegProcessAdapter:
             elif joined:
                 joined[-1] += " " + line
 
-        result: Dict[str, object] = {
+        result: Dict[str, Any] = {
             "format_name": "",
             "duration_seconds": None,
             "video": {},

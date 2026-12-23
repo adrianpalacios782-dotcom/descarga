@@ -1,4 +1,4 @@
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -125,10 +125,9 @@ class SidebarWidget(QFrame):
         row_layout.addWidget(btn, stretch=1)
         return row
 
-    def changeEvent(self, event: object) -> None:  # noqa: N802
-        super().changeEvent(event)  # type: ignore[arg-type]
-        from PySide6.QtCore import QEvent
-        if isinstance(event, QEvent) and event.type() in (QEvent.Type.StyleChange, QEvent.Type.PaletteChange):
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.PaletteChange):
             active_id = self.button_group.checkedId()
             if active_id >= 0:
                 self._refresh_icon_colors(active_id)
@@ -143,11 +142,10 @@ class SidebarWidget(QFrame):
         p = get_current_palette()
         for index in range(6):
             button = self.button_group.button(index)
-            if button is None:
-                continue
-            color = (
-                p.accent_text
-                if index == active_index
-                else p.text_secondary
-            )
-            button.setIcon(NAV_ICONS[index](color))
+            if button is not None:
+                color = (
+                    p.accent_text
+                    if index == active_index
+                    else p.text_secondary
+                )
+                button.setIcon(NAV_ICONS[index](color))

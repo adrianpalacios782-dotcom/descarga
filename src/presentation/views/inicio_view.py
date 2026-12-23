@@ -378,8 +378,8 @@ class InicioView(QWidget):
         self.lbl_audio_note.hide()
 
         self.combo_audio_fmt.currentIndexChanged.connect(self._refresh_audio_bitrate_options)
-        self.combo_audio_fmt.currentIndexChanged.connect(lambda _: self._update_size_estimate())
-        self.combo_audio_br.currentIndexChanged.connect(lambda _: self._update_size_estimate())
+        self.combo_audio_fmt.currentIndexChanged.connect(self._update_size_estimate)
+        self.combo_audio_br.currentIndexChanged.connect(self._update_size_estimate)
         self._refresh_audio_bitrate_options()
 
         scroll_layout.addWidget(self.format_card)
@@ -388,6 +388,10 @@ class InicioView(QWidget):
         self.download_config = DownloadConfigWidget()
         self.txt_dest = self.download_config.txt_dest
         self.txt_filename = self.download_config.txt_filename
+        self._syncing_audio_controls = False
+        self.combo_audio_fmt.currentIndexChanged.connect(self._sync_preset_from_audio_combo)
+        self.combo_audio_br.currentIndexChanged.connect(self._sync_preset_from_audio_combo)
+        self.download_config.combo_audio_preset.currentIndexChanged.connect(self._sync_audio_combo_from_preset)
         scroll_layout.addWidget(self.download_config)
 
         # 5.4 Barra de acción inferior / Tamaño y Botón Descargar
@@ -420,9 +424,9 @@ class InicioView(QWidget):
         root.addWidget(self.scroll_area, stretch=1)
 
         # Conexiones de pestañas
-        self.btn_format_recommended.toggled.connect(lambda _: self._on_format_tab_toggled())
-        self.btn_format_video.toggled.connect(lambda _: self._on_format_tab_toggled())
-        self.btn_format_audio.toggled.connect(lambda _: self._on_format_tab_toggled())
+        self.btn_format_recommended.toggled.connect(self._on_format_tab_toggled)
+        self.btn_format_video.toggled.connect(self._on_format_tab_toggled)
+        self.btn_format_audio.toggled.connect(self._on_format_tab_toggled)
 
         # Timers de validación de URL y portapapeles
         self._url_validate_timer = QTimer(self)
@@ -794,10 +798,16 @@ class InicioView(QWidget):
                 self.audio_button_group.addButton(row.radio)
 
             self.quality_layout.addWidget(row)
-            row.radio.toggled.connect(
-                lambda checked, r=row: self._on_quality_selected(r) if checked else None
-            )
-            row.btn_download.clicked.connect(lambda _, r=row: self._dispatch_row_download(r))
+
+            def _on_row_toggled(checked: bool, target_row: FormatTableRow = row) -> None:
+                if checked:
+                    self._on_quality_selected(target_row)
+
+            def _on_row_download(_checked: bool = False, target_row: FormatTableRow = row) -> None:
+                self._dispatch_row_download(target_row)
+
+            row.radio.toggled.connect(_on_row_toggled)
+            row.btn_download.clicked.connect(_on_row_download)
 
         if rows:
             self.table_header.show()
@@ -924,6 +934,52 @@ class InicioView(QWidget):
         """Actualiza la carpeta de descarga por defecto en el widget de configuración."""
         if hasattr(self, "download_config"):
             self.download_config.set_destination_directory(path)
+
+    def _sync_preset_from_audio_combo(self) -> None:
+        """Sincroniza el preset profesional con el contenedor/bitrate elegido arriba."""
+        if getattr(self, "_syncing_audio_controls", False):
+            return
+        fmt = str(self.combo_audio_fmt.currentData() or "mp3").lower()
+        br = self.combo_audio_br.currentData()
+        target_preset_val = "mp3_320k"
+        if fmt == "mp3":
+            target_preset_val = "mp3_192k" if isinstance(br, int) and br <= 192 else "mp3_320k"
+        elif fmt == "m4a":
+            target_preset_val = "m4a_aac"
+        elif fmt == "wav":
+            target_preset_val = "wav"
+        idx = self.download_config.combo_audio_preset.findData(target_preset_val)
+        if idx >= 0 and idx != self.download_config.combo_audio_preset.currentIndex():
+            self._syncing_audio_controls = True
+            try:
+                self.download_config.combo_audio_preset.setCurrentIndex(idx)
+            finally:
+                self._syncing_audio_controls = False
+
+    def _sync_audio_combo_from_preset(self) -> None:
+        """Sincroniza el selector superior cuando el usuario cambia el preset profesional."""
+        if getattr(self, "_syncing_audio_controls", False):
+            return
+        preset = self.download_config.get_audio_preset()
+        if preset is None:
+            return
+        ext = preset.extension.lower()
+        fmt_idx = self.combo_audio_fmt.findData(ext)
+        if fmt_idx >= 0:
+            self._syncing_audio_controls = True
+            try:
+                if fmt_idx != self.combo_audio_fmt.currentIndex():
+                    self.combo_audio_fmt.setCurrentIndex(fmt_idx)
+                    self._refresh_audio_bitrate_options()
+                raw_preset_br = preset.bitrate
+                if raw_preset_br:
+                    target_br = int(raw_preset_br.replace("k", ""))
+                    br_idx = self.combo_audio_br.findData(target_br)
+                    if br_idx >= 0:
+                        self.combo_audio_br.setCurrentIndex(br_idx)
+            finally:
+                self._syncing_audio_controls = False
+            self._update_size_estimate()
 
     def _refresh_audio_bitrate_options(self) -> None:
         current = self.combo_audio_fmt.currentData()
@@ -1059,8 +1115,15 @@ class InicioView(QWidget):
             fmt_id, filename = self._build_video_request(vqo)
             filename = filename.format(title=title)
         else:
-            target_fmt = str(self.combo_audio_fmt.currentData())
-            target_br = int(self.combo_audio_br.currentData())
+            preset = self.download_config.get_audio_preset()
+            if preset is not None and preset.extension.lower() not in ("mp3", "m4a", "wav"):
+                target_fmt = preset.extension.lower()
+                raw_preset_br = preset.bitrate
+                target_br = int(raw_preset_br.replace("k", "")) if raw_preset_br else 320
+            else:
+                target_fmt = str(self.combo_audio_fmt.currentData() or "mp3")
+                raw_br = self.combo_audio_br.currentData()
+                target_br = int(raw_br) if raw_br is not None else 192
             best_af = self.current_metadata.audio_formats[0] if self.current_metadata.audio_formats else None
             af_id = best_af.format_id if best_af else "best_audio"
             fmt_id = f"audio_{af_id}_{target_fmt}_{target_br}"

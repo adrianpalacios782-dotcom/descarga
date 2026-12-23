@@ -245,7 +245,7 @@ class FormatOption:
 
             if self.stream_type == StreamType.VIDEO_AUDIO or self.needs_ffmpeg_merge:
                 parts.append("Video + Audio")
-            elif self.stream_type == StreamType.VIDEO_ONLY or self.is_video_only:
+            elif self.stream_type == StreamType.VIDEO_ONLY:
                 parts.append("Solo Video")
 
         parts.append(self.get_human_filesize())

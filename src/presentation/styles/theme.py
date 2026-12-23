@@ -168,25 +168,25 @@ THEME_PALETTES: dict[str, Palette] = {
 
 ThemeTokens = Palette
 
-_CURRENT_THEME: str = "Oscuro Multimedia (Default)"
-_CURRENT_PALETTE: Palette = DARK_PALETTE
+_current_theme: str = "Oscuro Multimedia (Default)"
+_current_palette: Palette = DARK_PALETTE
 
 
 def set_current_theme(theme_name: str) -> None:
     """Actualiza el tema actual y sincroniza la paleta activa."""
-    global _CURRENT_THEME, _CURRENT_PALETTE
-    _CURRENT_THEME = theme_name
-    _CURRENT_PALETTE = get_theme_palette(theme_name)
+    global _current_theme, _current_palette
+    _current_theme = theme_name
+    _current_palette = get_theme_palette(theme_name)
 
 
 def get_current_theme() -> str:
     """Retorna el nombre del tema activo."""
-    return _CURRENT_THEME
+    return _current_theme
 
 
 def get_current_palette() -> Palette:
     """Retorna la paleta de tokens activa del sistema."""
-    return _CURRENT_PALETTE
+    return _current_palette
 
 
 def get_theme_palette(theme_name: str) -> Palette:

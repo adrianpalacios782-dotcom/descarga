@@ -3,10 +3,10 @@ import os
 import re
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, cast
 
 import yt_dlp
-from yt_dlp.utils import DownloadCancelled
+from yt_dlp.utils import DownloadCancelled, download_range_func
 
 from src.domain.entities.download_task import DownloadTask, DownloadState
 from src.domain.entities.format_option import DownloadType, FormatOption
@@ -32,7 +32,9 @@ from src.domain.services.quality_validator import QualityValidator, QualityMatch
 from src.infrastructure.adapters.media.ffmpeg_adapter import FFmpegProcessAdapter, CancelledOperationError
 from src.infrastructure.adapters.media.js_runtime_detector import detect_js_runtimes
 # Re-exportado como parte de la API pública del motor (lo usan las pruebas de subtítulos).
-from src.infrastructure.adapters.media.subtitle_extractor import extract_subtitle_tracks  # noqa: F401
+from src.infrastructure.adapters.media.subtitle_extractor import (
+    extract_subtitle_tracks as extract_subtitle_tracks,
+)
 from src.infrastructure.adapters.platforms.browser_detector import (
     BrowserSession,
     detect_active_browser_session,
@@ -74,19 +76,17 @@ def apply_subtitle_options(
         ydl_opts["writesubtitles"] = True
 
     if subtitle_config.mode == SubtitleMode.EMBED:
-        pps = ydl_opts.get("postprocessors")
-        if not isinstance(pps, list):
-            pps = []
-            ydl_opts["postprocessors"] = pps
+        raw_pps = ydl_opts.get("postprocessors")
+        pps: List[Dict[str, Any]] = cast(List[Dict[str, Any]], raw_pps) if isinstance(raw_pps, list) else []
+        ydl_opts["postprocessors"] = pps
         pps.append({
             "key": "FFmpegEmbedSubtitle",
             "already_have_subtitle": False,
         })
     elif subtitle_config.mode == SubtitleMode.EXTERNAL:
-        pps = ydl_opts.get("postprocessors")
-        if not isinstance(pps, list):
-            pps = []
-            ydl_opts["postprocessors"] = pps
+        raw_pps = ydl_opts.get("postprocessors")
+        pps = cast(List[Dict[str, Any]], raw_pps) if isinstance(raw_pps, list) else []
+        ydl_opts["postprocessors"] = pps
         pps.append({
             "key": "FFmpegSubtitlesConvertor",
             "format": "srt",
@@ -112,7 +112,7 @@ class YtDlpDownloadEngine(IDownloadEngine):
         self.event_bus = event_bus
         self.ffmpeg_adapter = ffmpeg_adapter or FFmpegProcessAdapter()
         self.repository = repository
-        self._ydl_factory = ydl_factory or yt_dlp.YoutubeDL
+        self._ydl_factory: Callable[..., Any] = ydl_factory or yt_dlp.YoutubeDL
         self.cookies_from_browser: Optional[str] = (
             cookies_from_browser.strip() if cookies_from_browser and cookies_from_browser.strip() else None
         )
@@ -377,12 +377,35 @@ class YtDlpDownloadEngine(IDownloadEngine):
         pause_token: threading.Event,
     ) -> None:
         fmt = task.selected_format
+        _, dest_ext = os.path.splitext(task.destination_path)
+        dest_ext_clean = dest_ext.lstrip(".").lower()
+        explicit_fmt = (fmt.target_audio_format or "").lower()
+
         if task.audio_preset:
-            target_fmt = task.audio_preset.extension
-            bitrate = int(task.audio_preset.bitrate.replace("k", "")) if task.audio_preset.bitrate else 320
+            preset_fmt = task.audio_preset.extension.lower()
+            raw_preset_br = task.audio_preset.bitrate
+            preset_br = int(raw_preset_br.replace("k", "")) if raw_preset_br else 320
+            if explicit_fmt and explicit_fmt != preset_fmt and dest_ext_clean == explicit_fmt:
+                # El formato elegido en Inicio/destino (ej. M4A/WAV) tiene prioridad
+                # sobre un preset por defecto desincronizado (ej. MP3_320K).
+                target_fmt = explicit_fmt
+                bitrate = fmt.target_audio_bitrate or 192
+            else:
+                target_fmt = preset_fmt
+                if explicit_fmt == preset_fmt and fmt.target_audio_bitrate:
+                    bitrate = fmt.target_audio_bitrate
+                else:
+                    bitrate = preset_br
         else:
-            target_fmt = (fmt.target_audio_format or "mp3").lower()
+            target_fmt = explicit_fmt or (dest_ext_clean if dest_ext_clean in ("mp3", "m4a", "wav", "flac", "opus") else "mp3")
             bitrate = fmt.target_audio_bitrate or 192
+
+        # Garantizar siempre que la extensión del archivo destino coincida con el
+        # códec objetivo para evitar errores de contenedor en FFmpeg (ej. mp3 en .m4a).
+        expected_ext = f".{target_fmt}"
+        root_dest, current_ext = os.path.splitext(task.destination_path)
+        if current_ext.lower() != expected_ext:
+            task.destination_path = root_dest + expected_ext
 
         safe_base = base.replace("%", "%%")
         source_tmpl = os.path.join(dest_dir, safe_base + ".audio_src.%(ext)s")
@@ -390,15 +413,16 @@ class YtDlpDownloadEngine(IDownloadEngine):
         opts["format"] = "bestaudio/best"
         if task.time_range:
             try:
-                opts["download_ranges"] = yt_dlp.utils.download_range_func(
-                    None, [(task.time_range.start_seconds, task.time_range.end_seconds or float("inf"))]
+                opts["download_ranges"] = download_range_func(
+                    [],
+                    cast(Any, [(task.time_range.start_seconds, task.time_range.end_seconds or float("inf"))]),
                 )
                 opts["force_keyframes_at_cuts"] = True
             except Exception as e:
                 logger.debug(f"No se pudo asignar download_ranges en opts: {e}")
 
-        info = None
-        last_error = None
+        info: Optional[Dict[str, Any]] = None
+        last_error: Optional[Exception] = None
         cookie_read_failed = False
         for clients in self.DOWNLOAD_CLIENT_STRATEGIES:
             attempt_opts = self._apply_clients(dict(opts), clients)
@@ -523,7 +547,8 @@ class YtDlpDownloadEngine(IDownloadEngine):
         probe = self.ffmpeg_adapter.probe_streams(task.destination_path)
         size = os.path.getsize(task.destination_path)
         probe_audio = probe.get("audio")
-        probe_audio_codec = probe_audio.get("codec") if isinstance(probe_audio, dict) else None
+        audio_stream: Dict[str, Any] = cast(Dict[str, Any], probe_audio) if isinstance(probe_audio, dict) else {}
+        probe_audio_codec = audio_stream.get("codec")
         logger.info(
             f"AUDIO {target_fmt}@{bitrate}k completado: {size} bytes, "
             f"codec={probe_audio_codec}, duración={probe.get('duration_seconds')}"
@@ -593,8 +618,9 @@ class YtDlpDownloadEngine(IDownloadEngine):
         opts["allow_multi_streams"] = True
         if task.time_range:
             try:
-                opts["download_ranges"] = yt_dlp.utils.download_range_func(
-                    None, [(task.time_range.start_seconds, task.time_range.end_seconds or float("inf"))]
+                opts["download_ranges"] = download_range_func(
+                    [],
+                    cast(Any, [(task.time_range.start_seconds, task.time_range.end_seconds or float("inf"))]),
                 )
                 opts["force_keyframes_at_cuts"] = True
             except Exception as e:
@@ -602,8 +628,8 @@ class YtDlpDownloadEngine(IDownloadEngine):
 
         apply_subtitle_options(opts, task.subtitle_config)
 
-        info = None
-        last_dl_error = None
+        info: Optional[Dict[str, Any]] = None
+        last_dl_error: Optional[Exception] = None
         cookie_read_failed = False
         total_attempts = len(self.DOWNLOAD_CLIENT_STRATEGIES)
         for attempt, clients in enumerate(self.DOWNLOAD_CLIENT_STRATEGIES):
@@ -612,7 +638,15 @@ class YtDlpDownloadEngine(IDownloadEngine):
                 logger.info(f"Reintento de descarga {attempt + 1}/{total_attempts} tras {delay}s")
                 time.sleep(delay)
             attempt_opts = self._apply_clients(dict(opts), clients)
-            clients_used = (attempt_opts.get("extractor_args") or {}).get("youtube", {}).get("player_client")
+            extractor_args_obj = attempt_opts.get("extractor_args")
+            extractor_args_dict: Dict[str, Any] = (
+                cast(Dict[str, Any], extractor_args_obj) if isinstance(extractor_args_obj, dict) else {}
+            )
+            yt_args_obj = extractor_args_dict.get("youtube")
+            yt_args_dict: Dict[str, Any] = (
+                cast(Dict[str, Any], yt_args_obj) if isinstance(yt_args_obj, dict) else {}
+            )
+            clients_used = yt_args_dict.get("player_client")
             if clients_used:
                 logger.info(f"Intento {attempt + 1}/{total_attempts} con player_client={clients_used}")
             ydl = self._ydl_factory(attempt_opts)
@@ -696,15 +730,15 @@ class YtDlpDownloadEngine(IDownloadEngine):
         probe = self.ffmpeg_adapter.probe_streams(final_path)
         probe_video = probe.get("video")
         probe_audio = probe.get("audio")
-        video_info = probe_video if isinstance(probe_video, dict) else {}
-        audio_info = probe_audio if isinstance(probe_audio, dict) else {}
+        video_info: Dict[str, Any] = cast(Dict[str, Any], probe_video) if isinstance(probe_video, dict) else {}
+        audio_info: Dict[str, Any] = cast(Dict[str, Any], probe_audio) if isinstance(probe_audio, dict) else {}
         actual_height = video_info.get("height")
         video_codec = video_info.get("codec")
         audio_codec = audio_info.get("codec")
         actual_fps = video_info.get("fps")
 
         actual_label = f"{actual_height}p" if actual_height else "desconocida"
-        if actual_fps:
+        if isinstance(actual_fps, (int, float)) and actual_fps:
             actual_label += f"@{int(actual_fps)}fps"
 
         # ── Fase 5: Validación técnica de calidad y estado final ──
@@ -876,10 +910,16 @@ class YtDlpDownloadEngine(IDownloadEngine):
         for clients in self.PROBE_CLIENT_STRATEGIES:
             ydl = self._ydl_factory(self._apply_clients(dict(base_opts), clients))
             try:
-                info = ydl.extract_info(url, download=False)
-                formats = (info or {}).get("formats") or []
+                raw_info = ydl.extract_info(url, download=False)
+                info: Dict[str, Any] = cast(Dict[str, Any], raw_info) if isinstance(raw_info, dict) else {}
+                raw_formats = info.get("formats")
+                formats: List[Dict[str, Any]] = (
+                    [cast(Dict[str, Any], f) for f in raw_formats if isinstance(f, dict)]
+                    if isinstance(raw_formats, list)
+                    else []
+                )
                 if any(not FormatNormalizer.is_auxiliary_format(f) for f in formats):
-                    return info or {}
+                    return info
                 if first_error is None:
                     first_error = RuntimeError(
                         f"el servidor no entregó formatos de medios reales con clientes {clients or 'default'}"
@@ -893,10 +933,18 @@ class YtDlpDownloadEngine(IDownloadEngine):
                     base_opts.pop("cookiesfrombrowser", None)
                     ydl_retry = self._ydl_factory(self._apply_clients(dict(base_opts), clients))
                     try:
-                        info = ydl_retry.extract_info(url, download=False)
-                        formats = (info or {}).get("formats") or []
-                        if any(not FormatNormalizer.is_auxiliary_format(f) for f in formats):
-                            return info or {}
+                        retry_raw = ydl_retry.extract_info(url, download=False)
+                        retry_info: Dict[str, Any] = (
+                            cast(Dict[str, Any], retry_raw) if isinstance(retry_raw, dict) else {}
+                        )
+                        retry_raw_fmts = retry_info.get("formats")
+                        retry_fmts: List[Dict[str, Any]] = (
+                            [cast(Dict[str, Any], f) for f in retry_raw_fmts if isinstance(f, dict)]
+                            if isinstance(retry_raw_fmts, list)
+                            else []
+                        )
+                        if any(not FormatNormalizer.is_auxiliary_format(f) for f in retry_fmts):
+                            return retry_info
                     except DownloadCancelled:
                         raise
                     except Exception:
@@ -919,7 +967,12 @@ class YtDlpDownloadEngine(IDownloadEngine):
 
         Devuelve alturas estándar (1080, 720, 480, etc.) ordenadas descendente.
         """
-        formats = info.get("formats") or []
+        raw_formats = info.get("formats")
+        formats: List[Dict[str, Any]] = (
+            [cast(Dict[str, Any], f) for f in raw_formats if isinstance(f, dict)]
+            if isinstance(raw_formats, list)
+            else []
+        )
         heights: set[int] = set()
         for f in formats:
             vcodec = f.get("vcodec")
@@ -1036,7 +1089,12 @@ class YtDlpDownloadEngine(IDownloadEngine):
         return hook
 
     def _resolve_final_path(self, info: Dict[str, Any], dest_dir: str, base: str) -> Optional[str]:
-        requested = info.get("requested_downloads") or []
+        raw_requested = info.get("requested_downloads")
+        requested: List[Dict[str, Any]] = (
+            [cast(Dict[str, Any], r) for r in raw_requested if isinstance(r, dict)]
+            if isinstance(raw_requested, list)
+            else []
+        )
         for req in requested:
             for key in ("filepath", "_filename", "filename"):
                 filepath = req.get(key)

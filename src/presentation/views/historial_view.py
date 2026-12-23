@@ -90,8 +90,8 @@ class HistorialView(QWidget):
         layout.addWidget(self.lbl_count)
 
         # Filtros en vivo
-        self.search_input.textChanged.connect(lambda _: self._refresh())
-        self.combo_platform.currentIndexChanged.connect(lambda _: self._refresh())
+        self.search_input.textChanged.connect(self._refresh)
+        self.combo_platform.currentIndexChanged.connect(self._refresh)
 
     def load_history(self, tasks: List[DownloadTask]) -> None:
         self._all_tasks = sorted(tasks, key=lambda t: t.created_at, reverse=True)

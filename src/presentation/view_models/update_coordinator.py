@@ -21,6 +21,7 @@ from src.application.use_cases.check_for_updates import (
     CheckForUpdatesUseCase,
     UpdateCheckResult,
 )
+from src.domain.ports.update_source import RemoteAsset
 from src.infrastructure.updater.github_releases_source import GitHubReleasesSource
 from src.infrastructure.updater.installer_downloader import InstallerDownloader
 from src.infrastructure.updater.installer_launcher import (
@@ -118,7 +119,7 @@ class UpdateCoordinator(QObject):
         )
         worker.start()
 
-    def _download_worker(self, asset) -> None:  # type: ignore[no-untyped-def]
+    def _download_worker(self, asset: RemoteAsset) -> None:
         temp_dir = self._temp_dir
         if temp_dir is None:
             self._updating = False
@@ -130,7 +131,7 @@ class UpdateCoordinator(QObject):
             installer_path = self._downloader.download_to_tempdir(
                 asset=asset,
                 temp_dir=temp_dir,
-                progress_callback=lambda d, t: self.download_progress.emit(d, t),
+                progress_callback=self.download_progress.emit,
                 cancel_event=self._cancel_event,
             )
 

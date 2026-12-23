@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 import yt_dlp
 import re
 
@@ -297,7 +297,7 @@ class BasePlatformAdapter(IPlatformAdapter):
                     disable_browser_cookies=disable_browser_cookies,
                     browser_override=browser_override,
                 )
-                with yt_dlp.YoutubeDL(opts) as ydl:
+                with yt_dlp.YoutubeDL(cast(Any, opts)) as ydl:
                     raw_info = ydl.extract_info(url.value, download=False)
                 if not raw_info or not isinstance(raw_info, dict):
                     continue
@@ -661,7 +661,7 @@ class BasePlatformAdapter(IPlatformAdapter):
         opts["noplaylist"] = False
 
         try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
+            with yt_dlp.YoutubeDL(cast(Any, opts)) as ydl:
                 info = ydl.extract_info(url.value, download=False)
         except Exception as ex:
             errors.append(str(ex))
