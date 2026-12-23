@@ -51,8 +51,24 @@ _EXECUTABLES: Tuple[Tuple[str, str], ...] = (
 )
 
 
+_version_cache: Dict[Tuple[str, int, int], Optional[Tuple[int, ...]]] = {}
+
+
 def _runtime_version(path: str) -> Optional[Tuple[int, ...]]:
-    """Version de un ejecutable como tupla de enteros, o None si no se puede leer."""
+    """Version de un ejecutable como tupla de enteros, o None si no se puede leer.
+
+    Se cachea por (ruta, mtime_ns, tamaño) para no lanzar subprocesos
+    ``deno --version`` / ``node --version`` en cada descarga o análisis.
+    """
+    cache_key: Optional[Tuple[str, int, int]] = None
+    try:
+        st = os.stat(path)
+        cache_key = (os.path.normcase(os.path.abspath(path)), st.st_mtime_ns, st.st_size)
+        if cache_key in _version_cache:
+            return _version_cache[cache_key]
+    except OSError:
+        cache_key = None
+
     try:
         from yt_dlp.utils import get_exe_version
 
@@ -61,13 +77,18 @@ def _runtime_version(path: str) -> Optional[Tuple[int, ...]]:
         logger.debug("No se pudo leer la version del runtime '%s'.", path, exc_info=True)
         return None
     if not raw or not isinstance(raw, str):
+        if cache_key is not None:
+            _version_cache[cache_key] = None
         return None
     parts: List[int] = []
     for chunk in raw.split("."):
         if not chunk.isdigit():
             break
         parts.append(int(chunk))
-    return tuple(parts) if parts else None
+    result = tuple(parts) if parts else None
+    if cache_key is not None:
+        _version_cache[cache_key] = result
+    return result
 
 
 def _find_bundled_runtime(executable: str) -> Optional[str]:

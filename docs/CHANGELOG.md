@@ -2,6 +2,15 @@
 
 Todos los cambios notables realizados en este proyecto se documentan en este archivo.
 
+## [1.5.8] - 2026-12-23
+
+### Optimizado
+- **Descarga de música / MP3 mucho más rápida:**
+  - `AUDIO_CLIENT_STRATEGIES` prioriza `["android_vr"]` (1 sola petición sin descargar página web ni resolver retos JS) antes de caer al fallback multi-cliente.
+  - Configurado `http_chunk_size` (2 MB en audio, 10 MB en video) para evitar el estrangulamiento HTTP de YouTube.
+  - Caché de `_runtime_version()` por `(ruta, mtime_ns, tamaño)` en `js_runtime_detector.py` para no relanzar `deno --version` / `node --version` en cada descarga.
+  - Descarga de carátula en hilo paralelo durante la descarga del audio, copia directa `-c:v copy` para carátulas JPEG, `-compression_level 5` en `libmp3lame`, polling de cancelación reducido a `50 ms` y eliminación del `probe_streams()` redundante al terminar MP3.
+
 ## [1.5.7] - 2026-12-23
 
 ### Corregido

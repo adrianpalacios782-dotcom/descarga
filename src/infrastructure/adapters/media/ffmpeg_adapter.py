@@ -205,7 +205,7 @@ class FFmpegProcessAdapter:
         fmt = audio_format.lower()
 
         if fmt == "mp3":
-            codec_args.extend(["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k"])
+            codec_args.extend(["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k", "-compression_level", "5"])
         elif fmt == "m4a":
             codec_args.extend(["-c:a", "aac", "-b:a", f"{bitrate_kbps}k"])
         elif fmt == "flac":
@@ -235,7 +235,7 @@ class FFmpegProcessAdapter:
                     except Exception:
                         pass
                     raise CancelledOperationError("Extracción de audio cancelada por el usuario.")
-                cancel_event.wait(0.2)
+                cancel_event.wait(0.05)
 
         _, stderr = proc.communicate()
         if proc.returncode != 0:
@@ -270,15 +270,17 @@ class FFmpegProcessAdapter:
 
         if has_thumbnail and fmt in ("mp3", "m4a", "flac"):
             cmd.extend(["-map", "0:a", "-map", "1:v"])
+            thumb_is_jpeg = bool(thumbnail_path and thumbnail_path.lower().endswith((".jpg", ".jpeg")))
+            vcodec_thumb = "copy" if thumb_is_jpeg else "mjpeg"
             if fmt == "mp3":
-                cmd.extend(["-c:v", "mjpeg", "-id3v2_version", "3", "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)"])
+                cmd.extend(["-c:v", vcodec_thumb, "-id3v2_version", "3", "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)"])
             elif fmt in ("m4a", "flac"):
-                cmd.extend(["-c:v", "mjpeg", "-disposition:v", "attached_pic"])
+                cmd.extend(["-c:v", vcodec_thumb, "-disposition:v", "attached_pic"])
         else:
             cmd.extend(["-map", "0:a?", "-vn"])
 
         if fmt == "mp3":
-            cmd.extend(["-c:a", "libmp3lame"])
+            cmd.extend(["-c:a", "libmp3lame", "-compression_level", "5"])
             if bitrate_kbps:
                 cmd.extend(["-b:a", f"{bitrate_kbps}k"])
         elif fmt == "m4a":
@@ -314,7 +316,7 @@ class FFmpegProcessAdapter:
                     except Exception:
                         pass
                     raise CancelledOperationError("Conversión de audio cancelada por el usuario.")
-                cancel_event.wait(0.2)
+                cancel_event.wait(0.05)
 
         _, stderr = proc.communicate()
         if proc.returncode != 0:

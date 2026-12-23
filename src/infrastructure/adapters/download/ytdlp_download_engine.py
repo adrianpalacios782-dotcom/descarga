@@ -211,6 +211,18 @@ class YtDlpDownloadEngine(IDownloadEngine):
         ["android"],              # cliente Android
     ]
 
+    # Para descargas de audio/MP3 no se necesita fusionar ladders 4K de 5-6 clientes:
+    # `android_vr` no exige runtime JS ni descarga de página web y entrega el audio
+    # completo en 1 sola petición. Si falla (ej. video restringido), cae al fallback
+    # nativo multi-cliente completo.
+    AUDIO_CLIENT_STRATEGIES: List[Optional[List[str]]] = [
+        ["android_vr"],
+        NATIVE_FALLBACK_CLIENTS,
+        None,
+        ["web_embedded"],
+        ["android"],
+    ]
+
     PROBE_CLIENT_STRATEGIES: List[Optional[List[str]]] = [
         NATIVE_FALLBACK_CLIENTS,
         None,
@@ -416,6 +428,7 @@ class YtDlpDownloadEngine(IDownloadEngine):
         source_tmpl = os.path.join(dest_dir, safe_base + ".audio_src.%(ext)s")
         opts = self._build_base_opts(source_tmpl, task.id.value, cancel_token, pause_token)
         opts["format"] = "bestaudio/best"
+        opts["http_chunk_size"] = 2 * 1024 * 1024  # 2 MB: evita estrangulamiento de YouTube en audio
         if task.time_range:
             try:
                 opts["download_ranges"] = download_range_func(
@@ -426,10 +439,36 @@ class YtDlpDownloadEngine(IDownloadEngine):
             except Exception as e:
                 logger.debug(f"No se pudo asignar download_ranges en opts: {e}")
 
+        # Descargar la miniatura en paralelo con el audio para no añadir latencia secuencial.
+        thumb_holder: Dict[str, Optional[str]] = {"path": None}
+        thumb_thread: Optional[threading.Thread] = None
+        if task.embed_thumbnail and task.media and task.media.thumbnail_url:
+            thumb_url = task.media.thumbnail_url
+
+            def _fetch_thumb_worker() -> None:
+                try:
+                    from src.infrastructure.adapters.media.thumbnail_fetcher import fetch_thumbnail
+                    thumb_bytes = fetch_thumbnail(thumb_url)
+                    if thumb_bytes:
+                        thumb_ext = ".jpg"
+                        if thumb_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                            thumb_ext = ".png"
+                        elif len(thumb_bytes) >= 12 and thumb_bytes[:4] == b"RIFF" and thumb_bytes[8:12] == b"WEBP":
+                            thumb_ext = ".webp"
+                        path = os.path.join(dest_dir, f"{base}_thumb{thumb_ext}")
+                        with open(path, "wb") as fh:
+                            fh.write(thumb_bytes)
+                        thumb_holder["path"] = path
+                except Exception as ex:
+                    logger.warning(f"No se pudo descargar la miniatura para incrustar: {ex}")
+
+            thumb_thread = threading.Thread(target=_fetch_thumb_worker, daemon=True)
+            thumb_thread.start()
+
         info: Optional[Dict[str, Any]] = None
         last_error: Optional[Exception] = None
         cookie_read_failed = False
-        for clients in self.DOWNLOAD_CLIENT_STRATEGIES:
+        for clients in self.AUDIO_CLIENT_STRATEGIES:
             attempt_opts = self._apply_clients(dict(opts), clients)
             ydl = self._ydl_factory(attempt_opts)
             try:
@@ -504,22 +543,21 @@ class YtDlpDownloadEngine(IDownloadEngine):
 
         title = task.media.title if task.media else None
         artist = task.media.author if task.media else None
-        thumbnail_path = None
-        if task.embed_thumbnail and task.media and task.media.thumbnail_url:
-            try:
-                from src.infrastructure.adapters.media.thumbnail_fetcher import fetch_thumbnail
-                thumb_bytes = fetch_thumbnail(task.media.thumbnail_url)
-                if thumb_bytes:
-                    thumb_ext = ".jpg"
-                    if thumb_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-                        thumb_ext = ".png"
-                    elif len(thumb_bytes) >= 12 and thumb_bytes[:4] == b"RIFF" and thumb_bytes[8:12] == b"WEBP":
-                        thumb_ext = ".webp"
-                    thumbnail_path = os.path.join(dest_dir, f"{base}_thumb{thumb_ext}")
-                    with open(thumbnail_path, "wb") as fh:
-                        fh.write(thumb_bytes)
-            except Exception as ex:
-                logger.warning(f"No se pudo descargar la miniatura para incrustar: {ex}")
+        if thumb_thread is not None:
+            thumb_thread.join(timeout=3.0)
+        thumbnail_path = thumb_holder["path"]
+
+        if self.event_bus:
+            self.event_bus.publish(
+                DownloadProgressChangedEvent(
+                    task_id=task.id.value,
+                    progress_percent=95.0,
+                    downloaded_bytes=0,
+                    total_bytes=0,
+                    speed_bps=0.0,
+                    eta_seconds=0,
+                )
+            )
 
         try:
             if hasattr(self.ffmpeg_adapter, "convert_audio_with_metadata_sync"):
@@ -549,15 +587,8 @@ class YtDlpDownloadEngine(IDownloadEngine):
         self._cleanup_file(source_path + ".part")
         self._cleanup_task_files(task.destination_path)
 
-        probe = self.ffmpeg_adapter.probe_streams(task.destination_path)
         size = os.path.getsize(task.destination_path)
-        probe_audio = probe.get("audio")
-        audio_stream: Dict[str, Any] = cast(Dict[str, Any], probe_audio) if isinstance(probe_audio, dict) else {}
-        probe_audio_codec = audio_stream.get("codec")
-        logger.info(
-            f"AUDIO {target_fmt}@{bitrate}k completado: {size} bytes, "
-            f"codec={probe_audio_codec}, duración={probe.get('duration_seconds')}"
-        )
+        logger.info(f"AUDIO {target_fmt}@{bitrate}k completado: {size} bytes")
 
         task.downloaded_bytes = size
         task.total_bytes = size
@@ -1022,6 +1053,7 @@ class YtDlpDownloadEngine(IDownloadEngine):
             "fragment_retries": 5,
             "file_access_retries": 5,
             "concurrent_fragment_downloads": self.concurrent_fragments,
+            "http_chunk_size": 10 * 1024 * 1024,  # 10 MB: evita estrangulamiento HTTP en YouTube
             "buffersize": 65536,
             "outtmpl": outtmpl,
             "ffmpeg_location": self.ffmpeg_adapter.get_ffmpeg_executable(),

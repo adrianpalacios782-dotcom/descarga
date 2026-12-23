@@ -6,7 +6,7 @@
 
 ### Gestor Profesional y Universal de Descargas Multimedia para Windows
 
-[![Version](https://img.shields.io/badge/version-1.5.7-blue.svg?style=flat-square)](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.7)
+[![Version](https://img.shields.io/badge/version-1.5.8-blue.svg?style=flat-square)](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.8)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg?style=flat-square)](https://www.python.org/)
 [![GUI](https://img.shields.io/badge/Qt6-PySide6-41CD52.svg?style=flat-square)](https://pyside.org/)
 [![Architecture](https://img.shields.io/badge/Clean%20Architecture-Hexagonal%20%2B%20DDD-orange.svg?style=flat-square)]()
@@ -15,7 +15,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg?style=flat-square)](LICENSE)
 
 *Aplicación de escritorio nativa, moderna e independiente diseñada para el análisis, descarga acelerada, recorte de segmentos, conversión y organización de contenido multimedia desde más de 15 plataformas web y cualquier sitio público con vídeo o audio.*
-[ Descargar v1.5.7](#-descargar-para-windows) • [ Novedades v1.5.7](#-novedades-en-la-versión-157) • [ Plataformas](#-plataformas-soportadas) • [ Características](#-características-principales) • [ Calidades](#-desbloquear-todas-las-calidades-720p-1080p-4k-60-fps) • [ Seguridad](#-seguridad-y-resiliencia) • [ Desarrollo](#-desarrollo-y-pruebas)
+[ Descargar v1.5.8](#-descargar-para-windows) • [ Novedades v1.5.8](#-novedades-en-la-versión-158) • [ Plataformas](#-plataformas-soportadas) • [ Características](#-características-principales) • [ Calidades](#-desbloquear-todas-las-calidades-720p-1080p-4k-60-fps) • [ Seguridad](#-seguridad-y-resiliencia) • [ Desarrollo](#-desarrollo-y-pruebas)
 
 </div>
 
@@ -23,12 +23,12 @@
 
 ##  Descargar para Windows
 
-###  [Descargar osvaldoDownloaderPro v1.5.7 (Instalador Oficial)](https://github.com/adrianpalacios782-dotcom/descarga/releases/download/v1.5.7/osvaldoDownloaderPro-1.5.7-Setup.exe)
+###  [Descargar osvaldoDownloaderPro v1.5.8 (Instalador Oficial)](https://github.com/adrianpalacios782-dotcom/descarga/releases/download/v1.5.8/osvaldoDownloaderPro-1.5.8-Setup.exe)
 
-En la sección **Assets** de la [release oficial v1.5.7](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.7) encontrarás:
+En la sección **Assets** de la [release oficial v1.5.8](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.8) encontrarás:
 
-> - **`osvaldoDownloaderPro-1.5.7-Setup.exe`** (~181 MB) — Instalador oficial para Windows.
-> - **`osvaldoDownloaderPro-1.5.7-portable.zip`** (~256 MB) — Versión portable sin instalación.
+> - **`osvaldoDownloaderPro-1.5.8-Setup.exe`** (~181 MB) — Instalador oficial para Windows.
+> - **`osvaldoDownloaderPro-1.5.8-portable.zip`** (~256 MB) — Versión portable sin instalación.
 >
 > *Incluyen el ejecutable completo, motor `yt-dlp` + solver local `yt_dlp_ejs`, runtime JS embebido (`deno.exe`), FFmpeg nativo y todas las dependencias.*
 
@@ -38,7 +38,7 @@ Consulte SHA256SUMS.txt en la página de releases para verificar la integridad d
 ```
 
 ###  Instalación Rápida
-1. Descarga **`osvaldoDownloaderPro-1.5.7-Setup.exe`** desde [GitHub Releases v1.5.7](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.7).
+1. Descarga **`osvaldoDownloaderPro-1.5.8-Setup.exe`** desde [GitHub Releases v1.5.8](https://github.com/adrianpalacios782-dotcom/descarga/releases/tag/v1.5.8).
 2. Ejecuta el archivo instalador (no requiere privilegios de administrador para la instalación por usuario).
 3. Sigue el asistente de instalación y abre **osvaldoDownloaderPro** desde el Menú Inicio o acceso directo de escritorio.
 
@@ -54,6 +54,10 @@ Consulte SHA256SUMS.txt en la página de releases para verificar la integridad d
 > **Aviso de Windows SmartScreen:** Al ser una versión de código abierto sin certificado de firma digital comercial de pago, Windows puede mostrar la ventana *"Windows protegió su PC"*. Para continuar, pulse en **Más información** y luego en **Ejecutar de todas formas**.
 
 ---
+
+##  Novedades en la Versión 1.5.8
+
+- **Descargas de música / MP3 mucho más rápidas:** estrategia rápida `android_vr` en 1 petición para audio, `http_chunk_size` anti-estrangulamiento en YouTube, caché de runtimes JS (`deno`/`node`), descarga de carátula en paralelo y conversión FFmpeg optimizada sin `probe_streams` redundante.
 
 ##  Novedades en la Versión 1.5.7
 
@@ -233,13 +237,13 @@ powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1 -SkipSigning
 ```
 
 El artefacto resultante se genera en:
-- `installer/osvaldoDownloaderPro-1.5.7-Setup.exe`
+- `installer/osvaldoDownloaderPro-1.5.8-Setup.exe`
 - `dist/SHA256SUMS.txt`
 
 La publicación también se puede automatizar por completo con GitHub Actions:
 ```powershell
-git tag v1.5.7
-git push origin v1.5.7     # dispara .github/workflows/release.yml
+git tag v1.5.8
+git push origin v1.5.8     # dispara .github/workflows/release.yml
 ```
 El workflow **no publica** si ruff, mypy o pytest fallan, si la versión del tag
 no coincide con `src/__init__.py`, o si falta cualquiera de los dos assets.
