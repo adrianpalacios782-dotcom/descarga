@@ -19,10 +19,17 @@ from src.infrastructure.adapters.media.js_runtime_detector import (
 )
 
 
-def _patch_which(monkeypatch: pytest.MonkeyPatch, found: Dict[str, str]) -> None:
-    """Simula el PATH del equipo y desactiva el fallback de Node.js de Windows."""
+def _patch_which(
+    monkeypatch: pytest.MonkeyPatch,
+    found: Dict[str, str],
+    *,
+    disable_bundled: bool = True,
+) -> None:
+    """Simula el PATH del equipo y desactiva los fallbacks locales (Windows/bin)."""
     monkeypatch.setattr(shutil, "which", lambda name: found.get(name))
     monkeypatch.setattr(jrd, "_WINDOWS_NODE_CANDIDATES", ())
+    if disable_bundled:
+        monkeypatch.setattr(jrd, "_find_bundled_runtime", lambda _exe: None)
 
 
 def _patch_version(monkeypatch: pytest.MonkeyPatch, versions: Dict[str, Optional[tuple]]) -> None:
@@ -40,12 +47,11 @@ class TestRuntimeDetection:
     def test_no_runtime_returns_an_empty_dict(self, monkeypatch) -> None:
         _patch_which(monkeypatch, {})
         _patch_version(monkeypatch, {})
-        monkeypatch.setattr(jrd, "_find_bundled_runtime", lambda _exe: None)
 
         assert detect_js_runtimes() == {}
 
     def test_bundled_deno_in_bin_dir_is_detected_without_path(self, monkeypatch, tmp_path) -> None:
-        _patch_which(monkeypatch, {})
+        _patch_which(monkeypatch, {}, disable_bundled=False)
         bin_dir = tmp_path / "bin"
         bin_dir.mkdir()
         deno_bin = bin_dir / ("deno.exe" if jrd.os.name == "nt" else "deno")
